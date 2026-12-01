@@ -18,7 +18,10 @@ import {
 import { useApp } from '../../context/AppContext';
 import { AppAssets } from '../../assets';
 import { colors } from '../../theme/colors';
-import { cameraService } from '../../services/cameraService';
+import { PushNotificationModal } from '../../components/PushNotificationModal';
+import { TokenSessionModal } from '../../components/TokenSessionModal';
+import { ApiDemoBar } from '../../components/ApiDemoBar';
+import { CameraPickerModal } from '../../components/CameraPickerModal';
 
 export const ProfileScreen: React.FC = () => {
   const { user, updateUser, resetUserData, navigate, logout, authToken } = useApp();
@@ -26,13 +29,13 @@ export const ProfileScreen: React.FC = () => {
   // Modals
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isTopUpOpen, setIsTopUpOpen] = useState(false);
+  const [isPushModalOpen, setIsPushModalOpen] = useState(false);
+  const [isSessionModalOpen, setIsSessionModalOpen] = useState(false);
+  const [isCameraPickerOpen, setIsCameraPickerOpen] = useState(false);
 
-  // [TUGAS ORANG 2: CONNECT KAMERA UNTUK FOTO PROFIL]
+  // [CONNECT KAMERA UNTUK FOTO PROFIL]
   const handleChangeAvatarWithCamera = () => {
-    cameraService.promptImageSource((uri) => {
-      updateUser({ avatarUri: uri });
-      Alert.alert('Sukses', 'Foto profil berhasil diperbarui melalui kamera/galeri!');
-    });
+    setIsCameraPickerOpen(true);
   };
 
   // Edit Profile Form State
@@ -117,6 +120,30 @@ export const ProfileScreen: React.FC = () => {
         <Ionicons name="card-outline" size={22} color={colors.primaryDark} />
       ),
       action: () => navigate('PaymentReceipt'),
+    },
+    {
+      id: 'explore_map',
+      title: 'Peta & Lokasi Terdekat',
+      icon: (
+        <Ionicons name="map-outline" size={22} color={colors.primaryDark} />
+      ),
+      action: () => navigate('ExploreMap'),
+    },
+    {
+      id: 'push_notifications',
+      title: 'Pengaturan Notifikasi',
+      icon: (
+        <Ionicons name="notifications-outline" size={22} color={colors.primaryDark} />
+      ),
+      action: () => setIsPushModalOpen(true),
+    },
+    {
+      id: 'account_security',
+      title: 'Keamanan Sesi & Akun',
+      icon: (
+        <Ionicons name="shield-checkmark-outline" size={22} color={colors.primaryDark} />
+      ),
+      action: () => setIsSessionModalOpen(true),
     },
     {
       id: 'reset',
@@ -257,11 +284,35 @@ export const ProfileScreen: React.FC = () => {
               </TouchableOpacity>
             ))}
           </View>
+
+          {/* Diagnostik Koneksi & Server */}
+          <View style={{ marginTop: 14, marginHorizontal: -16 }}>
+            <ApiDemoBar onTriggerReload={() => {}} />
+          </View>
         </View>
 
         {/* Bottom tab spacer */}
         <View style={{ height: 110 }} />
       </ScrollView>
+
+      <PushNotificationModal
+        visible={isPushModalOpen}
+        onClose={() => setIsPushModalOpen(false)}
+      />
+
+      <TokenSessionModal
+        visible={isSessionModalOpen}
+        onClose={() => setIsSessionModalOpen(false)}
+      />
+
+      <CameraPickerModal
+        visible={isCameraPickerOpen}
+        onClose={() => setIsCameraPickerOpen(false)}
+        title="Ubah Foto Profil"
+        onImageSelected={(uri) => {
+          updateUser({ avatarUri: uri });
+        }}
+      />
 
       {/* Edit Profile Modal (CRUD Update) */}
       <Modal

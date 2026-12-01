@@ -96,3 +96,95 @@ export interface ApiResponse<T> {
   error?: ApiError;
   isFromCache?: boolean;
 }
+
+// ----------------------------------------------------------------------------
+// [WEEK 11: PUSH NOTIFICATION (TASK 01, TASK 02, TASK 03)]
+// ----------------------------------------------------------------------------
+export type NotificationAppState = 'foreground' | 'background' | 'killed';
+
+export type NotificationTargetScreen =
+  | 'NotificationDetail'
+  | 'Home'
+  | 'Promotion'
+  | 'Ticket'
+  | 'TravelPlan'
+  | 'TicketPlaces'
+  | 'TravelRecap'
+  | 'Profile'
+  | 'ExploreMap';
+
+export interface NotificationPayload {
+  screen: NotificationTargetScreen;
+  category?: string;
+  bookingId?: string;
+  promoName?: string;
+  placeId?: string;
+  actionLabel?: string;
+  sentAt?: string;
+  [key: string]: unknown;
+}
+
+export interface PushNotificationRecord {
+  id: string;
+  title: string;
+  body: string;
+  data: NotificationPayload;
+  receivedAt: string;
+  appState?: NotificationAppState;
+  read: boolean;
+  provider?: string;
+}
+
+export interface SendPushNotificationRequest {
+  to: string;
+  title: string;
+  body: string;
+  data?: NotificationPayload;
+  delaySeconds?: number;
+  backendUrl?: string;
+}
+
+export interface SendPushNotificationResponse {
+  success: boolean;
+  provider: 'expo_push_api' | 'backend_server' | 'local_expo_scheduler' | 'web_in_app_dispatcher';
+  message: string;
+  ticketId?: string;
+  sentAt: string;
+}
+
+export interface DeviceRegistrationResult {
+  success: boolean;
+  token: string | null;
+  permissionStatus: string;
+  isDemoToken: boolean;
+  backendRegistered: boolean;
+  message: string;
+}
+
+// ----------------------------------------------------------------------------
+// [INTERACTIVE MAPS & GPS LOCATION]
+// ----------------------------------------------------------------------------
+export type MapCategory = 'Semua' | 'Wisata' | 'Transportasi' | 'Kuliner';
+
+export interface UserLocationCoords {
+  latitude: number;
+  longitude: number;
+  cityName: string;
+  addressLabel: string;
+  isRealGps: boolean;
+}
+
+export interface MapDestination {
+  id: string;
+  placeId?: string;
+  name: string;
+  subtitle: string;
+  category: Exclude<MapCategory, 'Semua'>;
+  latitude: number;
+  longitude: number;
+  rating: number;
+  priceLabel: string;
+  openHours: string;
+  image: any;
+  description: string;
+}

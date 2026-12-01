@@ -58,7 +58,7 @@ export const ApiDemoBar: React.FC<ApiDemoBarProps> = ({ onTriggerReload }) => {
             ]}
           />
           <Text style={styles.pillTitle}>
-            API & Network Panel ({realConnected ? 'Online' : 'Offline'})
+            Status Koneksi & Server ({realConnected ? 'Terhubung' : 'Offline'})
           </Text>
         </View>
 
@@ -80,7 +80,7 @@ export const ApiDemoBar: React.FC<ApiDemoBarProps> = ({ onTriggerReload }) => {
       {expanded && (
         <View style={styles.controlBox}>
           <Text style={styles.instructionText}>
-            Uji penanganan API Error, State (Loading/Error/Retry), dan Mode Offline:
+            Diagnostik jaringan dan simulasi respons server Traverse:
           </Text>
 
           {/* Tombol Pengujian Simulasi API */}
@@ -99,7 +99,7 @@ export const ApiDemoBar: React.FC<ApiDemoBarProps> = ({ onTriggerReload }) => {
                   simMode === 'none' && styles.simBtnTextActive,
                 ]}
               >
-                ✓ Normal (200 OK)
+                Normal (200 OK)
               </Text>
             </TouchableOpacity>
 
@@ -117,7 +117,7 @@ export const ApiDemoBar: React.FC<ApiDemoBarProps> = ({ onTriggerReload }) => {
                   simMode === 'error_500' && styles.simBtnTextActive,
                 ]}
               >
-                ⚠ Error 500
+                Server Error (500)
               </Text>
             </TouchableOpacity>
 
@@ -135,7 +135,7 @@ export const ApiDemoBar: React.FC<ApiDemoBarProps> = ({ onTriggerReload }) => {
                   simMode === 'error_404' && styles.simBtnTextActive,
                 ]}
               >
-                🔍 Error 404
+                Not Found (404)
               </Text>
             </TouchableOpacity>
 
@@ -153,7 +153,7 @@ export const ApiDemoBar: React.FC<ApiDemoBarProps> = ({ onTriggerReload }) => {
                   simMode === 'timeout' && styles.simBtnTextActive,
                 ]}
               >
-                ⏱ Timeout
+                Timeout
               </Text>
             </TouchableOpacity>
 
@@ -171,7 +171,7 @@ export const ApiDemoBar: React.FC<ApiDemoBarProps> = ({ onTriggerReload }) => {
                   simMode === 'slow_network' && styles.simBtnTextActive,
                 ]}
               >
-                🐢 Slow Loading
+                Jaringan Lambat
               </Text>
             </TouchableOpacity>
 
@@ -190,7 +190,7 @@ export const ApiDemoBar: React.FC<ApiDemoBarProps> = ({ onTriggerReload }) => {
                   isOfflineSim && styles.offlineActiveBtnText,
                 ]}
               >
-                {isOfflineSim ? '📴 Matikan Offline' : '📵 Mode Offline'}
+                {isOfflineSim ? 'Kembali Online' : 'Mode Offline'}
               </Text>
             </TouchableOpacity>
           </View>

@@ -78,7 +78,9 @@ class CameraService {
       }
       return { cancelled: true };
     } catch (error: any) {
-      Alert.alert('Gagal Mengakses Kamera', error?.message || 'Terjadi kesalahan saat membuka kamera.');
+      if (Platform.OS !== 'web') {
+        Alert.alert('Gagal Mengakses Kamera', error?.message || 'Terjadi kesalahan saat membuka kamera.');
+      }
       return { cancelled: true };
     }
   }
@@ -111,7 +113,9 @@ class CameraService {
       }
       return { cancelled: true };
     } catch (error: any) {
-      Alert.alert('Gagal Mengakses Galeri', error?.message || 'Terjadi kesalahan saat memilih gambar.');
+      if (Platform.OS !== 'web') {
+        Alert.alert('Gagal Mengakses Galeri', error?.message || 'Terjadi kesalahan saat memilih gambar.');
+      }
       return { cancelled: true };
     }
   }
@@ -119,13 +123,21 @@ class CameraService {
   /**
    * 5. Helper Dialog Memilih Sumber Foto (Kamera atau Galeri)
    */
-  public promptImageSource(onSuccess: (uri: string) => void) {
+  public async promptImageSource(onSuccess: (uri: string) => void) {
+    if (Platform.OS === 'web') {
+      const res = await this.pickFromGallery();
+      if (!res.cancelled && res.uri) {
+        onSuccess(res.uri);
+      }
+      return;
+    }
+
     Alert.alert(
       'Pilih Sumber Foto',
-      'Silakan pilih untuk mengambil foto baru melalui kamera atau mengambil dari galeri ponsel:',
+      'Silakan pilih untuk mengambil foto baru melalui kamera atau memilih dari galeri:',
       [
         {
-          text: '📷 Buka Kamera',
+          text: 'Buka Kamera',
           onPress: async () => {
             const res = await this.takePhoto();
             if (!res.cancelled && res.uri) {
@@ -134,7 +146,7 @@ class CameraService {
           },
         },
         {
-          text: '🖼 Buka Galeri',
+          text: 'Buka Galeri',
           onPress: async () => {
             const res = await this.pickFromGallery();
             if (!res.cancelled && res.uri) {

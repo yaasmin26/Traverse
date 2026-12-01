@@ -12,15 +12,16 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../../context/AppContext';
 import { AppAssets } from '../../assets';
 import { AppInput } from '../../components/AppInput';
 import { ProgressBar } from '../../components/ProgressBar';
+import { CameraPickerModal } from '../../components/CameraPickerModal';
 import { colors } from '../../theme/colors';
 
 export const ProfileSetupScreen: React.FC = () => {
   const { navigate, user, setUser, updateUser, profileStep, setProfileStep } = useApp();
+  const [isCameraPickerOpen, setIsCameraPickerOpen] = useState(false);
 
   // Step 1 state
   const [fullName, setFullName] = useState('Yaasmin');
@@ -65,32 +66,8 @@ export const ProfileSetupScreen: React.FC = () => {
     }
   };
 
-  const handleTakePhoto = async () => {
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert(
-          'Izin kamera diperlukan',
-          'Izinkan akses kamera untuk mengambil foto profil.'
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-
-      if (!result.canceled) {
-        updateUser({ avatarUri: result.assets[0].uri });
-      }
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Terjadi kesalahan yang tidak diketahui.';
-      Alert.alert('Kamera tidak dapat dibuka', message);
-    }
+  const handleTakePhoto = () => {
+    setIsCameraPickerOpen(true);
   };
 
   const toggleTransport = (item: string) => {
@@ -336,6 +313,13 @@ export const ProfileSetupScreen: React.FC = () => {
           <View style={styles.homeIndicator} />
         </ScrollView>
       </LinearGradient>
+
+      <CameraPickerModal
+        visible={isCameraPickerOpen}
+        onClose={() => setIsCameraPickerOpen(false)}
+        title="Foto Profil"
+        onImageSelected={(uri) => updateUser({ avatarUri: uri })}
+      />
     </KeyboardAvoidingView>
   );
 };

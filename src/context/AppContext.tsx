@@ -1,6 +1,15 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Alert } from 'react-native';
 import { AppAssets } from '../assets';
+import { notificationService } from '../services/notificationService';
+import {
+  DeviceRegistrationResult,
+  NotificationAppState,
+  NotificationPayload,
+  PushNotificationRecord,
+  SendPushNotificationRequest,
+  SendPushNotificationResponse,
+} from '../types/apiTypes';
 
 export type ScreenName =
   | 'Splash'
@@ -19,7 +28,9 @@ export type ScreenName =
   | 'PaymentReceipt'
   | 'QRISPayment'
   | 'PaymentSuccess'
-  | 'TravelRecap';
+  | 'TravelRecap'
+  | 'NotificationDetail'
+  | 'ExploreMap';
 
 export type TabName = 'home' | 'calendar' | 'ticket' | 'promo' | 'profile';
 
@@ -188,6 +199,43 @@ interface AppContextType {
   updateBooking: (id: string, updated: Partial<CompletedBooking>) => void;
   deleteBooking: (id: string) => void;
   lastBookingId: string;
+
+  // [WEEK 11: PUSH NOTIFICATION STATE & HANDLERS]
+  expoPushToken: string | null;
+  isPushRegistered: boolean;
+  isDemoPushToken: boolean;
+  pushPermissionStatus: string;
+  pushBackendUrl: string;
+  setPushBackendUrl: (url: string) => void;
+  notificationHistory: PushNotificationRecord[];
+  selectedNotification: PushNotificationRecord | null;
+  setSelectedNotification: (record: PushNotificationRecord | null) => void;
+  activeBannerNotification: PushNotificationRecord | null;
+  dismissBannerNotification: () => void;
+  unreadNotificationCount: number;
+  registerPushNotifications: (backendUrl?: string) => Promise<DeviceRegistrationResult>;
+  sendTestPushNotification: (
+    req: Omit<SendPushNotificationRequest, 'to'> & { to?: string }
+  ) => Promise<SendPushNotificationResponse>;
+  recordIncomingNotification: (
+    title: string,
+    body: string,
+    rawData: unknown,
+    appState?: NotificationAppState,
+    provider?: string
+  ) => PushNotificationRecord;
+  handleNotificationResponsePayload: (
+    rawData: unknown,
+    appState: NotificationAppState,
+    title?: string,
+    body?: string
+  ) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+
+  // [INTERACTIVE MAPS & GPS]
+  selectedMapDestinationId: string | null;
+  setSelectedMapDestinationId: (id: string | null) => void;
 }
 
 const defaultTravelPlan: TravelPlanState = {
@@ -414,6 +462,214 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [bookingHistory, setBookingHistory] = useState<CompletedBooking[]>(initialBookings);
   const [lastBookingId, setLastBookingId] = useState<string>('5V43KF');
 
+  // [WEEK 11: PUSH NOTIFICATION STATE & HANDLERS]
+  const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
+  const [isPushRegistered, setIsPushRegistered] = useState<boolean>(false);
+  const [isDemoPushToken, setIsDemoPushToken] = useState<boolean>(false);
+  const [pushPermissionStatus, setPushPermissionStatus] = useState<string>('undetermined');
+  const [pushBackendUrl, setPushBackendUrl] = useState<string>('');
+  const [notificationHistory, setNotificationHistory] = useState<PushNotificationRecord[]>([
+    {
+      id: 'notif-seed-ticket',
+      title: 'E-Ticket KAI MLG → BWI Siap Digunakan',
+      body: 'Kode Booking 5V43KF untuk keberangkatan pukul 07.30 sudah aktif. Pastikan tiba di stasiun 30 menit sebelumnya.',
+      data: {
+        screen: 'Ticket',
+        category: 'E-Ticket',
+        bookingId: '5V43KF',
+        actionLabel: 'Lihat E-Ticket',
+      },
+      receivedAt: '10 menit lalu',
+      appState: 'foreground',
+      read: false,
+      provider: 'expo_push_api',
+    },
+    {
+      id: 'notif-seed-promo',
+      title: 'Diskon 30% Wisata Bromo & Kayutangan',
+      body: 'Promo akhir pekan khusus member Platinum! Nikmati potongan harga tiket masuk dan transportasi lokal.',
+      data: {
+        screen: 'Promotion',
+        category: 'Promo',
+        promoName: 'Weekend Escape Malang 30%',
+        actionLabel: 'Lihat Promo',
+      },
+      receivedAt: '1 jam lalu',
+      appState: 'background',
+      read: false,
+      provider: 'expo_push_api',
+    },
+    {
+      id: 'notif-seed-traffic',
+      title: 'Info Lalu Lintas Kota Malang',
+      body: 'Volume kendaraan di area Kayutangan meningkat menjelang sore. Pertimbangkan rute alternatif via kereta lokal.',
+      data: {
+        screen: 'TravelPlan',
+        category: 'Info Perjalanan',
+        actionLabel: 'Atur Rute Perjalanan',
+      },
+      receivedAt: 'Hari ini',
+      appState: 'foreground',
+      read: true,
+      provider: 'expo_push_api',
+    },
+  ]);
+  const [selectedNotification, setSelectedNotification] = useState<PushNotificationRecord | null>(null);
+  const [activeBannerNotification, setActiveBannerNotification] = useState<PushNotificationRecord | null>(null);
+  const [pendingNotificationNav, setPendingNotificationNav] = useState<NotificationPayload | null>(null);
+  const [selectedMapDestinationId, setSelectedMapDestinationId] = useState<string | null>('kayutangan');
+
+  const registerPushNotifications = async (customBackendUrl?: string) => {
+    const urlToUse = customBackendUrl !== undefined ? customBackendUrl : pushBackendUrl;
+    const result = await notificationService.registerForPushNotificationsAsync(urlToUse);
+    setPushPermissionStatus(result.permissionStatus);
+    if (result.success && result.token) {
+      setExpoPushToken(result.token);
+      setIsPushRegistered(true);
+      setIsDemoPushToken(result.isDemoToken);
+    } else {
+      setIsPushRegistered(false);
+    }
+    return result;
+  };
+
+  const recordIncomingNotification = (
+    title: string,
+    body: string,
+    rawData: unknown,
+    appState: NotificationAppState = 'foreground',
+    provider?: string
+  ): PushNotificationRecord => {
+    const parsedData = notificationService.parseNotificationPayload(rawData);
+    const newRecord: PushNotificationRecord = {
+      id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: title || 'Notifikasi Traverse',
+      body: body || 'Anda memiliki pembaruan baru.',
+      data: parsedData,
+      receivedAt: new Date().toLocaleTimeString('id-ID'),
+      appState,
+      read: false,
+      provider,
+    };
+
+    setNotificationHistory((prev) => [newRecord, ...prev]);
+    setActiveBannerNotification(newRecord);
+    return newRecord;
+  };
+
+  const dismissBannerNotification = () => {
+    setActiveBannerNotification(null);
+  };
+
+  const markNotificationRead = (id: string) => {
+    setNotificationHistory((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+    );
+  };
+
+  const markAllNotificationsRead = () => {
+    setNotificationHistory((prev) => prev.map((item) => ({ ...item, read: true })));
+  };
+
+  const sendTestPushNotification = async (
+    req: Omit<SendPushNotificationRequest, 'to'> & { to?: string }
+  ) => {
+    let targetToken = req.to || expoPushToken;
+    if (!targetToken) {
+      const reg = await registerPushNotifications(req.backendUrl);
+      targetToken = reg.token;
+    }
+
+    return notificationService.sendPushNotification({
+      ...req,
+      to: targetToken || '',
+      backendUrl: req.backendUrl !== undefined ? req.backendUrl : pushBackendUrl,
+    });
+  };
+
+  const executePayloadNavigation = (payload: NotificationPayload) => {
+    const target = notificationService.resolveNavigationTarget(payload);
+    if (payload.screen === 'ExploreMap' && payload.placeId) {
+      setSelectedMapDestinationId(payload.placeId);
+    }
+    if (target.screen === 'MainTabs') {
+      setCurrentScreen('MainTabs');
+      if (target.tab) {
+        setCurrentTab(target.tab);
+      }
+      return;
+    }
+    setScreenHistory((prev) => [...prev, currentScreen]);
+    setCurrentScreen(target.screen);
+  };
+
+  const handleNotificationResponsePayload = (
+    rawData: unknown,
+    appState: NotificationAppState,
+    title?: string,
+    body?: string
+  ) => {
+    const parsedData = notificationService.parseNotificationPayload(rawData);
+    const record: PushNotificationRecord = {
+      id: `notif_tap_${Date.now()}`,
+      title: title || parsedData.promoName || 'Pengumuman Baru Traverse',
+      body:
+        body ||
+        `Notifikasi dibuka dari kondisi ${appState.toUpperCase()} menuju ${parsedData.screen}.`,
+      data: parsedData,
+      receivedAt: new Date().toLocaleTimeString('id-ID'),
+      appState,
+      read: true,
+    };
+
+    setNotificationHistory((prev) => [record, ...prev]);
+    setSelectedNotification(record);
+    setActiveBannerNotification(null);
+
+    // Jika aplikasi baru dibuka dari kondisi killed (masih di Splash/Login) atau belum terautentikasi,
+    // tunda navigasi hingga user masuk ke MainTabs / terautentikasi.
+    if (
+      currentScreen === 'Splash' ||
+      currentScreen === 'LoginLanding' ||
+      currentScreen === 'SignIn' ||
+      !authToken
+    ) {
+      setPendingNotificationNav(parsedData);
+      if (authToken && currentScreen === 'Splash') {
+        setCurrentScreen('MainTabs');
+      }
+      return;
+    }
+
+    executePayloadNavigation(parsedData);
+  };
+
+  // Eksekusi navigasi tertunda setelah Splash / Login selesai
+  useEffect(() => {
+    if (
+      pendingNotificationNav &&
+      authToken &&
+      currentScreen !== 'Splash' &&
+      currentScreen !== 'LoginLanding' &&
+      currentScreen !== 'SignIn'
+    ) {
+      const payloadToOpen = pendingNotificationNav;
+      setPendingNotificationNav(null);
+      executePayloadNavigation(payloadToOpen);
+    }
+  }, [pendingNotificationNav, authToken, currentScreen]);
+
+  // Auto-hide banner setelah 6 detik
+  useEffect(() => {
+    if (!activeBannerNotification) return;
+    const timer = setTimeout(() => {
+      setActiveBannerNotification(null);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [activeBannerNotification]);
+
+  const unreadNotificationCount = notificationHistory.filter((n) => !n.read).length;
+
   // Plan CRUD
   const addSavedPlan = (plan: Omit<SavedPlan, 'id'>) => {
     const newPlan: SavedPlan = {
@@ -545,6 +801,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       'TicketBookingDetail',
       'QRISPayment',
       'PaymentReceipt',
+      'NotificationDetail',
+      'ExploreMap',
     ];
 
     if (protectedScreens.includes(screen) && !authToken) {
@@ -640,6 +898,27 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         updateBooking,
         deleteBooking,
         lastBookingId,
+        // [WEEK 11: PUSH NOTIFICATION PROVIDER VALUES]
+        expoPushToken,
+        isPushRegistered,
+        isDemoPushToken,
+        pushPermissionStatus,
+        pushBackendUrl,
+        setPushBackendUrl,
+        notificationHistory,
+        selectedNotification,
+        setSelectedNotification,
+        activeBannerNotification,
+        dismissBannerNotification,
+        unreadNotificationCount,
+        registerPushNotifications,
+        sendTestPushNotification,
+        recordIncomingNotification,
+        handleNotificationResponsePayload,
+        markNotificationRead,
+        markAllNotificationsRead,
+        selectedMapDestinationId,
+        setSelectedMapDestinationId,
       }}
     >
       {children}

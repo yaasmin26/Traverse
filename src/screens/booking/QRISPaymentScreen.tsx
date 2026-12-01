@@ -42,6 +42,7 @@ export const QRISPaymentScreen: React.FC = () => {
     addons,
     addBooking,
     selectedPlaceId,
+    sendTestPushNotification,
   } = useApp();
 
   const [isVerifying, setIsVerifying] = useState(false);
@@ -139,6 +140,16 @@ export const QRISPaymentScreen: React.FC = () => {
         status: 'Upcoming',
       };
       addBooking(newBooking);
+      sendTestPushNotification({
+        title: 'Pembayaran Berhasil • E-Ticket Terbit',
+        body: `Tiket ${newBooking.fromCode} → ${newBooking.toCode} (${newBooking.id}) untuk ${newBooking.destination} sudah siap digunakan.`,
+        data: {
+          screen: 'Ticket',
+          category: 'E-Ticket',
+          bookingId: newBooking.id,
+          actionLabel: 'Lihat E-Ticket',
+        },
+      }).catch(() => {});
       setIsVerifying(false);
       navigate('PaymentSuccess');
     }, 1200);

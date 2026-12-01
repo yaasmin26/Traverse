@@ -24,11 +24,17 @@ import { externalStyles } from '../../theme/externalStyles';
 // [MODUL API & OFFLINE] Penanganan API Error, State Loading/Error/Retry, dan Mode Offline
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { ApiStateView } from '../../components/ApiStateView';
-import { ApiDemoBar } from '../../components/ApiDemoBar';
 import { apiService, ApiError } from '../../services/apiService';
 import { networkService } from '../../services/networkService';
-import { cameraService } from '../../services/cameraService';
 import { TokenSessionModal } from '../../components/TokenSessionModal';
+import { CameraPickerModal } from '../../components/CameraPickerModal';
+import { InteractiveMapView } from '../../components/InteractiveMapView';
+import {
+  DEFAULT_USER_LOCATION,
+  locationService,
+  TRAVERSE_MAP_DESTINATIONS,
+} from '../../services/locationService';
+import { UserLocationCoords } from '../../types/apiTypes';
 
 /**
  * ============================================================================
@@ -78,6 +84,7 @@ export interface TravelPlanItem {
   date: string;
   transport: string;
   notes?: string;
+  imageUri?: string;
 }
 
 /**
@@ -144,7 +151,17 @@ const INITIAL_TRAVEL_PLANS: TravelPlanItem[] = [
 ];
 
 export const HomeScreen: React.FC = () => {
-  const { user, updateUser, navigate, logout, authToken } = useApp();
+  const {
+    user,
+    updateUser,
+    navigate,
+    setTab,
+    logout,
+    authToken,
+    unreadNotificationCount,
+    sendTestPushNotification,
+    setSelectedMapDestinationId,
+  } = useApp();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('1');
 
@@ -162,8 +179,14 @@ export const HomeScreen: React.FC = () => {
   const [inputNotes, setInputNotes] = useState<string>('');
   // [TUGAS ORANG 2: CONNECT KAMERA UNTUK FOTO DESTINASI RENCANA]
   const [inputImageUri, setInputImageUri] = useState<string | null>(null);
-  // [TUGAS ORANG 1: ELVIRA - STATE MODAL SESI & TOKEN]
   const [isSessionModalOpen, setIsSessionModalOpen] = useState<boolean>(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState<boolean>(false);
+  const [cameraTarget, setCameraTarget] = useState<'avatar' | 'plan' | null>(null);
+  const [userLocation, setUserLocation] = useState<UserLocationCoords>(DEFAULT_USER_LOCATION);
+
+  useEffect(() => {
+    locationService.getCurrentUserLocation().then(setUserLocation).catch(() => {});
+  }, []);
 
   /**
    * ============================================================================
@@ -251,33 +274,9 @@ export const HomeScreen: React.FC = () => {
     return `Rp ${amount.toLocaleString('id-ID')}`;
   };
 
-  // [TUGAS ORANG 1 & 2: SESI TOKEN & CONNECT KAMERA DARI AVATAR]
+  // [SESI AKUN & KAMERA DARI AVATAR]
   const handleAvatarPress = () => {
-    Alert.alert(
-      'Akun & Sesi Pengguna',
-      `Nama: ${user.name || 'Yaasmin'}\nEmail: ${user.email}\nSaldo: ${formatCurrency(user.balance)}\nToken: ${authToken ? authToken.substring(0, 18) + '...' : 'Tidak Ada'}`,
-      [
-        {
-          text: '🛡️ Panel Sesi & Token (Orang 1)',
-          onPress: () => setIsSessionModalOpen(true),
-        },
-        {
-          text: '📷 Ganti Foto (Kamera/Galeri)',
-          onPress: () => {
-            cameraService.promptImageSource((uri) => {
-              updateUser({ avatarUri: uri });
-              Alert.alert('Sukses', 'Foto profil berhasil diperbarui via kamera/galeri!');
-            });
-          },
-        },
-        {
-          text: 'Keluar (Logout)',
-          style: 'destructive',
-          onPress: logout,
-        },
-        { text: 'Tutup', style: 'cancel' },
-      ]
-    );
+    setIsAccountMenuOpen(true);
   };
 
   // 2. [CRUD: CREATE & UPDATE] Simpan data baru atau perbarui data yang ada
@@ -298,6 +297,7 @@ export const HomeScreen: React.FC = () => {
                 date: inputDate.trim() || '15 Mei 2026',
                 transport: inputTransport,
                 notes: inputNotes.trim(),
+                imageUri: inputImageUri || plan.imageUri,
               }
             : plan
         )
@@ -315,8 +315,18 @@ export const HomeScreen: React.FC = () => {
         date: inputDate.trim() || '20 Mei 2026',
         transport: inputTransport,
         notes: inputNotes.trim(),
+        imageUri: inputImageUri || undefined,
       };
       setTravelPlans((prev) => [newPlan, ...prev]);
+      sendTestPushNotification({
+        title: 'Rencana Perjalanan Tersimpan',
+        body: `Trip ke ${newPlan.destination} (${newPlan.date}) via ${newPlan.transport} telah ditambahkan ke jadwalmu.`,
+        data: {
+          screen: 'TravelPlan',
+          category: 'Rencana Perjalanan',
+          actionLabel: 'Lihat Rencana Perjalanan',
+        },
+      }).catch(() => {});
       if (!networkService.isConnected()) {
         Alert.alert('Sukses (Offline)', 'Rencana berhasil ditambahkan ke draft offline perangkat.');
       } else {
@@ -352,6 +362,7 @@ export const HomeScreen: React.FC = () => {
     setInputDate(plan.date);
     setInputTransport(plan.transport);
     setInputNotes(plan.notes || '');
+    setInputImageUri(plan.imageUri || null);
     setModalVisible(true);
   };
 
@@ -362,6 +373,7 @@ export const HomeScreen: React.FC = () => {
     setInputDate('');
     setInputTransport('Local Train');
     setInputNotes('');
+    setInputImageUri(null);
     setModalVisible(true);
   };
 
@@ -398,11 +410,22 @@ export const HomeScreen: React.FC = () => {
   };
 
   // 7. Custom Card Function untuk merender Destinasi Populer (FlatList)
+  const openMapForDestinationName = (name: string) => {
+    const lower = name.toLowerCase();
+    let mapId = 'kayutangan';
+    if (lower.includes('surabaya')) mapId = 'surabaya';
+    else if (lower.includes('bromo') || lower.includes('banyuwangi')) mapId = 'bromo';
+    else if (lower.includes('batu')) mapId = 'alun-batu';
+    setSelectedMapDestinationId(mapId);
+    navigate('ExploreMap');
+  };
+
   const renderDestinationCard = ({ item }: { item: DestinationItem }) => {
     return (
       <TouchableOpacity
         key={item.id}
         activeOpacity={0.85}
+        onPress={() => openMapForDestinationName(item.name)}
         style={externalStyles.destinationCard}
       >
         <Image
@@ -413,6 +436,30 @@ export const HomeScreen: React.FC = () => {
       </TouchableOpacity>
     );
   };
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredDestinations = normalizedQuery
+    ? destinations.filter(
+        (d) =>
+          d.name.toLowerCase().includes(normalizedQuery) ||
+          (d.province || '').toLowerCase().includes(normalizedQuery)
+      )
+    : destinations;
+  const filteredPlans = normalizedQuery
+    ? travelPlans.filter(
+        (p) =>
+          p.destination.toLowerCase().includes(normalizedQuery) ||
+          p.transport.toLowerCase().includes(normalizedQuery) ||
+          (p.notes || '').toLowerCase().includes(normalizedQuery)
+      )
+    : travelPlans;
+  const filteredStreetNews = normalizedQuery
+    ? streetNews.filter(
+        (n) =>
+          n.title.toLowerCase().includes(normalizedQuery) ||
+          n.location.toLowerCase().includes(normalizedQuery)
+      )
+    : streetNews;
 
   // 8. Custom Card Function untuk merender kartu Rencana Perjalanan (CRUD: READ)
   const renderPlanCard = (plan: TravelPlanItem) => {
@@ -460,6 +507,14 @@ export const HomeScreen: React.FC = () => {
           </View>
         </View>
 
+        {plan.imageUri ? (
+          <Image
+            source={{ uri: plan.imageUri }}
+            style={styles.planPhotoPreview}
+            resizeMode="cover"
+          />
+        ) : null}
+
         {plan.notes ? (
           <Text style={styles.planNotesText}>{plan.notes}</Text>
         ) : null}
@@ -502,25 +557,10 @@ export const HomeScreen: React.FC = () => {
           />
         }
       >
-        {/* [3. HANDLE OFFLINE] Banner Peringatan Status Jaringan Offline */}
+        {/* Banner Peringatan Status Jaringan Offline (hanya tampil saat offline) */}
         <OfflineBanner onCheckConnection={() => fetchHomeApiData()} />
 
-        {/* [1. API ERROR & DEMO] Panel Pengujian Simulasi API & Toggle Offline */}
-        <ApiDemoBar onTriggerReload={() => fetchHomeApiData()} />
-
-        {/* [TUGAS ORANG 1: ELVIRA - SESI, TOKEN JWT & PROTECT SESSION] */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => setIsSessionModalOpen(true)}
-          style={styles.sessionBadgeBtn}
-        >
-          <Ionicons name="shield-checkmark" size={14} color="#ffffff" style={{ marginRight: 6 }} />
-          <Text style={styles.sessionBadgeBtnText}>
-            Fitur Orang 1: Sesi & Token JWT ({authToken ? 'Token Aktif ✓' : 'Sesi Terkunci ⚠'})
-          </Text>
-        </TouchableOpacity>
-
-        {/* Header Hijau Gelap sesuai Figma */}
+        {/* Header Hijau Gelap */}
         <LinearGradient
           colors={['#586d42', '#69834e', '#7b9859']}
           style={styles.headerSection}
@@ -537,17 +577,34 @@ export const HomeScreen: React.FC = () => {
               </View>
             </View>
 
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleAvatarPress}
-              style={styles.avatarWrapper}
-            >
-              <Image
-                source={user.avatarUri ? { uri: user.avatarUri } : AppAssets.avatarYaasmin}
-                style={styles.avatarImage}
-                resizeMode="cover"
-              />
-            </TouchableOpacity>
+            <View style={styles.headerRightActions}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => navigate('NotificationDetail')}
+                style={styles.bellIconBtn}
+              >
+                <Ionicons name="notifications-outline" size={22} color="#ffffff" />
+                {unreadNotificationCount > 0 && (
+                  <View style={styles.bellBadge}>
+                    <Text style={styles.bellBadgeText}>
+                      {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={handleAvatarPress}
+                style={styles.avatarWrapper}
+              >
+                <Image
+                  source={user.avatarUri ? { uri: user.avatarUri } : AppAssets.avatarYaasmin}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Search Bar Input */}
@@ -566,7 +623,11 @@ export const HomeScreen: React.FC = () => {
           </View>
 
           {/* Tiket Aktif (KAI Economy MLG -> BWI) */}
-          <TouchableOpacity activeOpacity={0.9} style={externalStyles.ticketCard}>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => setTab('ticket')}
+            style={externalStyles.ticketCard}
+          >
             <View style={styles.ticketCardHeader}>
               <View style={styles.todayPill}>
                 <Text style={styles.todayText}>Today</Text>
@@ -641,7 +702,7 @@ export const HomeScreen: React.FC = () => {
             <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
-              data={destinations}
+              data={filteredDestinations}
               renderItem={renderDestinationCard}
               keyExtractor={(item) => item.id}
               contentContainerStyle={styles.destScroll}
@@ -672,20 +733,26 @@ export const HomeScreen: React.FC = () => {
 
           {/* Daftar Kartu Rencana (CRUD: READ) */}
           <View style={styles.plansContainer}>
-            {travelPlans.length === 0 ? (
+            {filteredPlans.length === 0 ? (
               <View style={styles.emptyPlanBox}>
                 <Ionicons name="map-outline" size={32} color="#7d995e" />
                 <Text style={styles.emptyPlanText}>
-                  Belum ada rencana perjalanan. Tekan tombol "+ Tambah" di atas!
+                  {normalizedQuery
+                    ? `Tidak ada rencana perjalanan untuk "${searchQuery}".`
+                    : 'Belum ada rencana perjalanan. Tekan tombol "+ Tambah" di atas!'}
                 </Text>
               </View>
             ) : (
-              travelPlans.map((plan) => renderPlanCard(plan))
+              filteredPlans.map((plan) => renderPlanCard(plan))
             )}
           </View>
 
           {/* Traverse Promo Banner */}
-          <View style={externalStyles.promoBanner}>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => navigate('ExploreMap')}
+            style={externalStyles.promoBanner}
+          >
             <Image
               source={AppAssets.logo}
               style={styles.promoLogo}
@@ -698,20 +765,50 @@ export const HomeScreen: React.FC = () => {
               </Text>
             </View>
             <Ionicons name="location-outline" size={24} color="#fbfad4" />
-          </View>
+          </TouchableOpacity>
 
-          {/* Section: Explore Map */}
+          {/* Section: Explore Map Interaktif */}
           <View style={externalStyles.sectionHeader}>
             <Text style={externalStyles.sectionTitle}>Explore</Text>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => navigate('ExploreMap')}
+              style={styles.seeMapLink}
+            >
+              <Text style={styles.seeMapLinkText}>Buka Peta →</Text>
+            </TouchableOpacity>
           </View>
 
-          <TouchableOpacity activeOpacity={0.9} style={styles.mapCard}>
-            <Image
-              source={AppAssets.homeExploreMap}
-              style={styles.mapImage}
-              resizeMode="cover"
-            />
-          </TouchableOpacity>
+          <View style={styles.mapCard}>
+            <View style={styles.mapPreviewCanvas}>
+              <InteractiveMapView
+                userLocation={userLocation}
+                destinations={TRAVERSE_MAP_DESTINATIONS}
+                selectedDestination={TRAVERSE_MAP_DESTINATIONS[0]}
+                onSelectDestination={(dest) => {
+                  setSelectedMapDestinationId(dest.id);
+                  navigate('ExploreMap');
+                }}
+                focusTrigger={0}
+                compact
+              />
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => navigate('ExploreMap')}
+              style={styles.mapOverlayFooter}
+            >
+              <View style={styles.mapFooterLeft}>
+                <Ionicons name="locate" size={16} color="#586d42" />
+                <Text style={styles.mapFooterText} numberOfLines={1}>
+                  {userLocation.addressLabel} • {TRAVERSE_MAP_DESTINATIONS.length} destinasi
+                </Text>
+              </View>
+              <View style={styles.mapFooterCta}>
+                <Text style={styles.mapFooterCtaText}>Jelajahi</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
 
           {/* Section: Latest Street News */}
           <View style={externalStyles.sectionHeader}>
@@ -733,7 +830,7 @@ export const HomeScreen: React.FC = () => {
             loadingMessage="Memuat berita lalu lintas terbaru..."
           >
             <View style={styles.newsRow}>
-              {streetNews.map((newsItem) => renderNewsCard(newsItem))}
+              {filteredStreetNews.map((newsItem) => renderNewsCard(newsItem))}
             </View>
           </ApiStateView>
         </View>
@@ -817,23 +914,36 @@ export const HomeScreen: React.FC = () => {
               onChangeText={setInputNotes}
             />
 
-            {/* [TUGAS ORANG 2: CONNECT KAMERA UNTUK FOTO DESTINASI] */}
+            {/* [CONNECT KAMERA UNTUK FOTO DESTINASI] */}
             <Text style={styles.modalLabel}>Foto Destinasi (Kamera / Galeri)</Text>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                cameraService.promptImageSource((uri) => {
-                  setInputImageUri(uri);
-                  Alert.alert('Foto Terpilih', 'Foto destinasi berhasil diambil dari kamera/galeri!');
-                });
-              }}
-              style={styles.modalCameraBtn}
-            >
-              <Ionicons name="camera-outline" size={18} color="#586d42" style={{ marginRight: 8 }} />
-              <Text style={styles.modalCameraBtnText}>
-                {inputImageUri ? '✓ Foto Terpilih (Klik untuk Ganti)' : '📷 Ambil Foto via Kamera / Galeri'}
-              </Text>
-            </TouchableOpacity>
+            {inputImageUri ? (
+              <View style={styles.modalPhotoRow}>
+                <Image
+                  source={{ uri: inputImageUri }}
+                  style={styles.modalPhotoThumb}
+                  resizeMode="cover"
+                />
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => setCameraTarget('plan')}
+                  style={[styles.modalCameraBtn, { flex: 1, marginBottom: 0 }]}
+                >
+                  <Ionicons name="camera-outline" size={18} color="#586d42" style={{ marginRight: 6 }} />
+                  <Text style={styles.modalCameraBtnText}>Ganti Foto</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setCameraTarget('plan')}
+                style={styles.modalCameraBtn}
+              >
+                <Ionicons name="camera-outline" size={18} color="#586d42" style={{ marginRight: 8 }} />
+                <Text style={styles.modalCameraBtnText}>
+                  Ambil Foto via Kamera / Galeri
+                </Text>
+              </TouchableOpacity>
+            )}
 
             {/* Tombol Aksi Simpan / Batal */}
             <View style={styles.modalBtnRow}>
@@ -857,7 +967,87 @@ export const HomeScreen: React.FC = () => {
         </View>
       </Modal>
 
-      {/* [TUGAS ORANG 1: ELVIRA - MODAL SESI, TOKEN JWT & PROTECT SESSION] */}
+      {/* Modal Menu Cepat Akun (berfungsi penuh di Web, Android & iOS) */}
+      <Modal
+        visible={isAccountMenuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsAccountMenuOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Akun Pengguna</Text>
+              <TouchableOpacity onPress={() => setIsAccountMenuOpen(false)}>
+                <Ionicons name="close" size={24} color="#4e603c" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.accountSummaryBox}>
+              <Image
+                source={user.avatarUri ? { uri: user.avatarUri } : AppAssets.avatarYaasmin}
+                style={styles.accountSummaryAvatar}
+                resizeMode="cover"
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.accountSummaryName}>{user.name || 'Yaasmin'}</Text>
+                <Text style={styles.accountSummaryEmail}>{user.email}</Text>
+                <Text style={styles.accountSummaryBalance}>
+                  Saldo: {formatCurrency(user.balance)}
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={styles.accountActionBtn}
+              onPress={() => {
+                setIsAccountMenuOpen(false);
+                setCameraTarget('avatar');
+              }}
+            >
+              <Ionicons name="camera-outline" size={19} color="#3d4d29" />
+              <Text style={styles.accountActionText}>Ganti Foto Profil (Kamera / Galeri)</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.accountActionBtn}
+              onPress={() => {
+                setIsAccountMenuOpen(false);
+                setIsSessionModalOpen(true);
+              }}
+            >
+              <Ionicons name="shield-checkmark-outline" size={19} color="#3d4d29" />
+              <Text style={styles.accountActionText}>Keamanan Sesi & Akun</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.accountActionBtn, styles.accountLogoutBtn]}
+              onPress={() => {
+                setIsAccountMenuOpen(false);
+                logout();
+              }}
+            >
+              <Ionicons name="log-out-outline" size={19} color="#d32f2f" />
+              <Text style={[styles.accountActionText, { color: '#d32f2f' }]}>Keluar (Logout)</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <CameraPickerModal
+        visible={cameraTarget !== null}
+        onClose={() => setCameraTarget(null)}
+        title={cameraTarget === 'avatar' ? 'Ubah Foto Profil' : 'Foto Destinasi Perjalanan'}
+        onImageSelected={(uri) => {
+          if (cameraTarget === 'avatar') {
+            updateUser({ avatarUri: uri });
+          } else if (cameraTarget === 'plan') {
+            setInputImageUri(uri);
+          }
+        }}
+      />
+
+      {/* Modal Keamanan Sesi & Akun */}
       <TokenSessionModal
         visible={isSessionModalOpen}
         onClose={() => setIsSessionModalOpen(false)}
@@ -1074,11 +1264,60 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     overflow: 'hidden',
     marginBottom: 22,
+    backgroundColor: '#fbfce8',
+    borderWidth: 1,
+    borderColor: '#dce6ca',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
-    elevation: 2,
+    elevation: 3,
+  },
+  mapPreviewCanvas: {
+    width: '100%',
+    height: 165,
+  },
+  mapOverlayFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: '#fbfce8',
+    borderTopWidth: 1,
+    borderTopColor: '#e5ecd9',
+  },
+  mapFooterLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginRight: 8,
+  },
+  mapFooterText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3d4d29',
+  },
+  mapFooterCta: {
+    backgroundColor: '#586d42',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  mapFooterCtaText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  seeMapLink: {
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+  },
+  seeMapLinkText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#3d4d29',
   },
   mapImage: {
     width: '100%',
@@ -1368,5 +1607,106 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 11,
     fontWeight: '700',
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  bellIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#e53e3e',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  bellBadgeText: {
+    color: '#ffffff',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  planPhotoPreview: {
+    width: '100%',
+    height: 120,
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  modalPhotoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
+  modalPhotoThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#7d995e',
+  },
+  accountSummaryBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#f3f7ed',
+    padding: 12,
+    borderRadius: 14,
+    marginBottom: 12,
+  },
+  accountSummaryAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+  },
+  accountSummaryName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  accountSummaryEmail: {
+    fontSize: 12,
+    color: '#5a6b48',
+  },
+  accountSummaryBalance: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#3b5228',
+    marginTop: 2,
+  },
+  accountActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#dce6ca',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 8,
+  },
+  accountActionText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#283818',
+  },
+  accountLogoutBtn: {
+    backgroundColor: '#fff5f5',
+    borderColor: '#fecaca',
+    marginBottom: 0,
   },
 });

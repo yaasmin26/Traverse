@@ -11,6 +11,12 @@
       "supportsTablet": true
     },
     "android": {
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -19,6 +25,28 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#586d42"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Izinkan Traverse mengakses lokasi Anda untuk menampilkan destinasi terdekat dan rute perjalanan."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Izinkan Traverse mengakses galeri foto untuk memilih foto profil dan destinasi perjalanan.",
+          "cameraPermission": "Izinkan Traverse mengakses kamera untuk mengambil foto profil dan momen perjalanan."
+        }
+      ]
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
     }

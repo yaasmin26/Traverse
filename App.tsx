@@ -1,10 +1,12 @@
-import React, { useRef, useEffect, useState } from 'react';
-import { View, StyleSheet, Animated, Modal, TouchableOpacity, Text } from 'react-native';
+import React, { useRef, useEffect } from 'react';
+import { View, StyleSheet, Animated, Platform, AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import * as Notifications from 'expo-notifications';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { WebContainer } from './src/components/WebContainer';
 import { BottomTabBar } from './src/components/BottomTabBar';
+import { InAppNotificationBanner } from './src/components/InAppNotificationBanner';
+import { notificationService } from './src/services/notificationService';
 
 // Auth Screens (Modul 1: Splash, Login, Create Account, Forgot Password)
 import { SplashScreen } from './src/screens/auth/SplashScreen';
@@ -31,9 +33,8 @@ import { PaymentReceiptScreen } from './src/screens/booking/PaymentReceiptScreen
 import { QRISPaymentScreen } from './src/screens/booking/QRISPaymentScreen';
 import { PaymentSuccessScreen } from './src/screens/booking/PaymentSuccessScreen';
 import { TravelRecapScreen } from './src/screens/profile/TravelRecapScreen';
-
-// Modul 3 Todo List Screen (Alternatif Tugas Asisten Lab)
-import TodoListApp from './app/index';
+import { NotificationDetailScreen } from './src/screens/profile/NotificationDetailScreen';
+import { ExploreMapScreen } from './src/screens/profile/ExploreMapScreen';
 
 /**
  * ============================================================================
@@ -42,10 +43,100 @@ import TodoListApp from './app/index';
  * ============================================================================
  */
 const RootNavigator: React.FC = () => {
-  const { currentScreen, currentTab, authToken, navigate } = useApp();
+  const {
+    currentScreen,
+    currentTab,
+    authToken,
+    navigate,
+    registerPushNotifications,
+    recordIncomingNotification,
+    handleNotificationResponsePayload,
+    activeBannerNotification,
+    dismissBannerNotification,
+  } = useApp();
   const screenFadeAnim = useRef(new Animated.Value(1)).current;
   const prevScreen = useRef(currentScreen);
-  const [showModul3Modal, setShowModul3Modal] = useState(false);
+  const appStateRef = useRef(AppState.currentState);
+  const handledColdStartId = useRef<string | null>(null);
+
+  // [WEEK 11: TASK 01, 02 & 03 - REGISTRASI DEVICE & LISTENER PUSH NOTIFICATION]
+  useEffect(() => {
+    registerPushNotifications().catch(() => {});
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      appStateRef.current = nextState;
+    });
+
+    // Listener untuk notifikasi in-app (Web / Simulator)
+    const unsubInApp = notificationService.addInAppListener((record) => {
+      recordIncomingNotification(
+        record.title,
+        record.body,
+        record.data,
+        record.appState || 'foreground',
+        record.provider
+      );
+    });
+
+    if (Platform.OS === 'web') {
+      return () => {
+        appStateSub.remove();
+        unsubInApp();
+      };
+    }
+
+    // Task 02: Listener saat notifikasi diterima ketika aplikasi sedang berjalan (Foreground)
+    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      const { title, body, data } = notification.request.content;
+      recordIncomingNotification(
+        title || 'Notifikasi Traverse',
+        body || '',
+        data,
+        'foreground',
+        'expo_notifications'
+      );
+    });
+
+    // Task 03: Listener saat pengguna menekan notifikasi (Foreground / Background)
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const { title, body, data } = response.notification.request.content;
+      const detectedState =
+        appStateRef.current === 'active' ? 'foreground' : 'background';
+      handleNotificationResponsePayload(
+        data,
+        detectedState,
+        title || undefined,
+        body || undefined
+      );
+    });
+
+    // Task 03: Tangani kondisi Killed / Cold Start saat aplikasi dibuka dari ketukan notifikasi
+    const lastResponse = Notifications.getLastNotificationResponse();
+    if (
+      lastResponse &&
+      lastResponse.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER
+    ) {
+      const notifId = lastResponse.notification.request.identifier;
+      if (handledColdStartId.current !== notifId) {
+        handledColdStartId.current = notifId;
+        const { title, body, data } = lastResponse.notification.request.content;
+        handleNotificationResponsePayload(
+          data,
+          'killed',
+          title || undefined,
+          body || undefined
+        );
+        Notifications.clearLastNotificationResponse();
+      }
+    }
+
+    return () => {
+      appStateSub.remove();
+      unsubInApp();
+      receivedSub.remove();
+      responseSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (prevScreen.current !== currentScreen) {
@@ -108,6 +199,10 @@ const RootNavigator: React.FC = () => {
         return <PaymentSuccessScreen />;
       case 'TravelRecap':
         return <TravelRecapScreen />;
+      case 'NotificationDetail':
+        return <NotificationDetailScreen />;
+      case 'ExploreMap':
+        return <ExploreMapScreen />;
       case 'MainTabs':
       default:
         return renderTabContent();
@@ -119,41 +214,21 @@ const RootNavigator: React.FC = () => {
   return (
     <View style={styles.appContainer}>
       <StatusBar style="dark" />
+      <InAppNotificationBanner
+        notification={activeBannerNotification}
+        onPress={(notif) =>
+          handleNotificationResponsePayload(
+            notif.data,
+            'foreground',
+            notif.title,
+            notif.body
+          )
+        }
+        onDismiss={dismissBannerNotification}
+      />
       <Animated.View style={[styles.screenContainer, { opacity: screenFadeAnim }]}>
         {renderScreen()}
       </Animated.View>
-
-      {/* Floating Shortcut Button to Modul 3 Todo List App */}
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => setShowModul3Modal(true)}
-        style={styles.modul3Pill}
-      >
-        <Ionicons name="checkbox-outline" size={15} color="#ffffff" style={{ marginRight: 5 }} />
-        <Text style={styles.modul3PillText}>Modul 3 Todo</Text>
-      </TouchableOpacity>
-
-      {/* Modal View untuk Todo List Modul 3 */}
-      <Modal
-        visible={showModul3Modal}
-        animationType="slide"
-        onRequestClose={() => setShowModul3Modal(false)}
-      >
-        <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
-          <View style={styles.modalTopBar}>
-            <Text style={styles.modalTopTitle}>Tugas Modul 3 (Todo List REST API)</Text>
-            <TouchableOpacity
-              onPress={() => setShowModul3Modal(false)}
-              style={styles.closeModalBtn}
-            >
-              <Ionicons name="close" size={20} color="#ffffff" />
-            </TouchableOpacity>
-          </View>
-          <View style={{ flex: 1 }}>
-            <TodoListApp />
-          </View>
-        </View>
-      </Modal>
 
       {showBottomBar && <BottomTabBar />}
     </View>
@@ -177,49 +252,5 @@ const styles = StyleSheet.create({
   },
   screenContainer: {
     flex: 1,
-  },
-  modul3Pill: {
-    position: 'absolute',
-    bottom: 90,
-    right: 16,
-    backgroundColor: '#2563eb',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 6,
-    zIndex: 999,
-  },
-  modul3PillText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  modalTopBar: {
-    backgroundColor: '#2563eb',
-    paddingTop: 45,
-    paddingBottom: 14,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  modalTopTitle: {
-    color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  closeModalBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

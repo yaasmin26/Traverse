@@ -57,9 +57,9 @@ export const TokenSessionModal: React.FC<TokenSessionModalProps> = ({
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.badgeOrang1}>
-                <Text style={styles.badgeOrang1Text}>TUGAS ORANG 1</Text>
+                <Text style={styles.badgeOrang1Text}>KEAMANAN AKUN</Text>
               </View>
-              <Text style={styles.title}>Panel Sesi & Token (Elvira)</Text>
+              <Text style={styles.title}>Sesi & Keamanan Akun</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={22} color="#4e603c" />
@@ -67,9 +67,9 @@ export const TokenSessionModal: React.FC<TokenSessionModalProps> = ({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            {/* Bagian 1: Status Sesi (Protect Session) */}
+            {/* Bagian 1: Status Sesi */}
             <View style={styles.sectionBox}>
-              <Text style={styles.sectionTitle}>1. Status Sesi (Protect Session)</Text>
+              <Text style={styles.sectionTitle}>1. Status Autentikasi</Text>
               <View style={styles.statusRow}>
                 <View
                   style={[
@@ -78,19 +78,19 @@ export const TokenSessionModal: React.FC<TokenSessionModalProps> = ({
                   ]}
                 />
                 <Text style={styles.statusText}>
-                  {isAuthenticated ? 'Sesi Terautentikasi (Valid)' : 'Sesi Tidak Ditemukan (Terkunci)'}
+                  {isAuthenticated ? 'Sesi Aktif & Terlindungi' : 'Sesi Tidak Ditemukan (Terkunci)'}
                 </Text>
               </View>
               <Text style={styles.descText}>
-                Pengguna: <Text style={{ fontWeight: '700' }}>{user.name || 'Elvira'}</Text> ({user.email})
+                Pengguna: <Text style={{ fontWeight: '700' }}>{user.name || 'Yaasmin'}</Text> ({user.email})
               </Text>
             </View>
 
-            {/* Bagian 2: Nilai Token (Implement Token) */}
+            {/* Bagian 2: Nilai Token */}
             <View style={styles.sectionBox}>
-              <Text style={styles.sectionTitle}>2. Token Autentikasi (Implement Token)</Text>
+              <Text style={styles.sectionTitle}>2. Token Sesi (JWT)</Text>
               <Text style={styles.descText}>
-                Diterbitkan saat pengguna berhasil login dan disimpan di memori sesi:
+                Token autentikasi yang digunakan untuk menjaga keamanan sesi perangkat:
               </Text>
               <View style={styles.tokenBox}>
                 <Text style={styles.tokenText} numberOfLines={3}>
@@ -103,15 +103,15 @@ export const TokenSessionModal: React.FC<TokenSessionModalProps> = ({
                 activeOpacity={0.8}
               >
                 <Ionicons name="refresh" size={15} color="#586d42" style={{ marginRight: 6 }} />
-                <Text style={styles.actionBtnSecondaryText}>Generate / Refresh Token Baru</Text>
+                <Text style={styles.actionBtnSecondaryText}>Perbarui Token Sesi</Text>
               </TouchableOpacity>
             </View>
 
-            {/* Bagian 3: Header Request API (Attach Token) */}
+            {/* Bagian 3: Header Request API */}
             <View style={styles.sectionBox}>
-              <Text style={styles.sectionTitle}>3. Header Otomatis (Attach Token)</Text>
+              <Text style={styles.sectionTitle}>3. Otorisasi Header API</Text>
               <Text style={styles.descText}>
-                Header yang otomatis ditempelkan pada setiap pemanggilan API:
+                Header otorisasi yang otomatis disertakan pada permintaan server:
               </Text>
               <View style={styles.codeBox}>
                 <Text style={styles.codeText}>Authorization: Bearer {authToken ? authToken.substring(0, 22) + '...' : 'none'}</Text>
@@ -120,13 +120,13 @@ export const TokenSessionModal: React.FC<TokenSessionModalProps> = ({
               </View>
             </View>
 
-            {/* Bagian 4: Uji Coba Keamanan (Protect Session Guard) */}
+            {/* Bagian 4: Kontrol Keamanan */}
             <View style={[styles.sectionBox, { borderColor: '#ffd8d8' }]}>
               <Text style={[styles.sectionTitle, { color: '#c0392b' }]}>
-                4. Uji Coba Sesi (Protect Session Guard)
+                4. Kontrol Keamanan Sesi
               </Text>
               <Text style={styles.descText}>
-                Simulasikan token habis atau terhapus untuk membuktikan sistem memblokir akses ke halaman utama:
+                Simulasikan sesi kedaluwarsa untuk memverifikasi proteksi halaman akun:
               </Text>
 
               <TouchableOpacity
@@ -135,7 +135,7 @@ export const TokenSessionModal: React.FC<TokenSessionModalProps> = ({
                 activeOpacity={0.85}
               >
                 <Ionicons name="shield-outline" size={16} color="#ffffff" style={{ marginRight: 6 }} />
-                <Text style={styles.testGuardBtnText}>Uji Coba: Hapus Token (Protect Session)</Text>
+                <Text style={styles.testGuardBtnText}>Simulasikan Sesi Kedaluwarsa</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
