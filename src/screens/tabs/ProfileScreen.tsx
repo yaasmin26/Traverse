@@ -122,6 +122,14 @@ export const ProfileScreen: React.FC = () => {
       action: () => navigate('PaymentReceipt'),
     },
     {
+      id: 'settings',
+      title: 'Settings & Preferensi',
+      icon: (
+        <Ionicons name="settings-outline" size={22} color={colors.primaryDark} />
+      ),
+      action: () => navigate('Settings'),
+    },
+    {
       id: 'explore_map',
       title: 'Peta & Lokasi Terdekat',
       icon: (

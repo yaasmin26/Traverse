@@ -188,3 +188,13 @@ export interface MapDestination {
   image: any;
   description: string;
 }
+
+// ----------------------------------------------------------------------------
+// [SPRINT 10 - TASK 01: GLOBAL STATE PREFERENCES]
+// ----------------------------------------------------------------------------
+export interface UserPreferences {
+  notificationsEnabled: boolean;
+  locationTrackingEnabled: boolean;
+  preferredLanguage: 'id' | 'en';
+  preferredCurrency: 'IDR' | 'USD';
+}

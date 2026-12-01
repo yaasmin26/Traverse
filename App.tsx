@@ -35,6 +35,7 @@ import { PaymentSuccessScreen } from './src/screens/booking/PaymentSuccessScreen
 import { TravelRecapScreen } from './src/screens/profile/TravelRecapScreen';
 import { NotificationDetailScreen } from './src/screens/profile/NotificationDetailScreen';
 import { ExploreMapScreen } from './src/screens/profile/ExploreMapScreen';
+import { SettingsScreen } from './src/screens/profile/SettingsScreen';
 
 /**
  * ============================================================================
@@ -203,6 +204,8 @@ const RootNavigator: React.FC = () => {
         return <NotificationDetailScreen />;
       case 'ExploreMap':
         return <ExploreMapScreen />;
+      case 'Settings':
+        return <SettingsScreen />;
       case 'MainTabs':
       default:
         return renderTabContent();

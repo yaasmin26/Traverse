@@ -9,6 +9,7 @@ import {
   PushNotificationRecord,
   SendPushNotificationRequest,
   SendPushNotificationResponse,
+  UserPreferences,
 } from '../types/apiTypes';
 
 export type ScreenName =
@@ -30,7 +31,8 @@ export type ScreenName =
   | 'PaymentSuccess'
   | 'TravelRecap'
   | 'NotificationDetail'
-  | 'ExploreMap';
+  | 'ExploreMap'
+  | 'Settings';
 
 export type TabName = 'home' | 'calendar' | 'ticket' | 'promo' | 'profile';
 
@@ -236,7 +238,19 @@ interface AppContextType {
   // [INTERACTIVE MAPS & GPS]
   selectedMapDestinationId: string | null;
   setSelectedMapDestinationId: (id: string | null) => void;
+
+  // [SPRINT 10 - TASK 01: IMPLEMENT GLOBAL STATE]
+  userPreferences: UserPreferences;
+  updatePreferences: (updated: Partial<UserPreferences>) => void;
+  resetPreferences: () => void;
 }
+
+const defaultUserPreferences: UserPreferences = {
+  notificationsEnabled: true,
+  locationTrackingEnabled: true,
+  preferredLanguage: 'id',
+  preferredCurrency: 'IDR',
+};
 
 const defaultTravelPlan: TravelPlanState = {
   destination: 'Malang',
@@ -518,6 +532,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [activeBannerNotification, setActiveBannerNotification] = useState<PushNotificationRecord | null>(null);
   const [pendingNotificationNav, setPendingNotificationNav] = useState<NotificationPayload | null>(null);
   const [selectedMapDestinationId, setSelectedMapDestinationId] = useState<string | null>('kayutangan');
+  const [userPreferences, setUserPreferences] = useState<UserPreferences>(defaultUserPreferences);
 
   const registerPushNotifications = async (customBackendUrl?: string) => {
     const urlToUse = customBackendUrl !== undefined ? customBackendUrl : pushBackendUrl;
@@ -774,6 +789,15 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setUser((prev) => ({ ...prev, ...updated }));
   };
 
+  // [SPRINT 10 - TASK 01: GLOBAL STATE PREFERENCES]
+  const updatePreferences = (updated: Partial<UserPreferences>) => {
+    setUserPreferences((prev) => ({ ...prev, ...updated }));
+  };
+
+  const resetPreferences = () => {
+    setUserPreferences(defaultUserPreferences);
+  };
+
   const resetUserData = () => {
     setUser({
       name: 'Yaasmin',
@@ -787,6 +811,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       balance: 150000,
       tier: 'Platinum Member',
     });
+    setUserPreferences(defaultUserPreferences);
     setBookingHistory(initialBookings);
     setSavedPlans(initialSavedPlans);
   };
@@ -803,6 +828,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       'PaymentReceipt',
       'NotificationDetail',
       'ExploreMap',
+      'Settings',
     ];
 
     if (protectedScreens.includes(screen) && !authToken) {
@@ -919,6 +945,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         markAllNotificationsRead,
         selectedMapDestinationId,
         setSelectedMapDestinationId,
+        userPreferences,
+        updatePreferences,
+        resetPreferences,
       }}
     >
       {children}

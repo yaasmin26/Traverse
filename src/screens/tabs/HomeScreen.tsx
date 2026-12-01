@@ -161,6 +161,7 @@ export const HomeScreen: React.FC = () => {
     unreadNotificationCount,
     sendTestPushNotification,
     setSelectedMapDestinationId,
+    userPreferences,
   } = useApp();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('1');
@@ -269,8 +270,11 @@ export const HomeScreen: React.FC = () => {
    * ============================================================================
    */
 
-  // 1. Helper Format Saldo Rupiah
+  // 1. Helper Format Saldo Rupiah / USD sesuai Global Preferences
   const formatCurrency = (amount: number): string => {
+    if (userPreferences.preferredCurrency === 'USD') {
+      return `$ ${(amount / 15500).toFixed(2)}`;
+    }
     return `Rp ${amount.toLocaleString('id-ID')}`;
   };
 
@@ -318,15 +322,17 @@ export const HomeScreen: React.FC = () => {
         imageUri: inputImageUri || undefined,
       };
       setTravelPlans((prev) => [newPlan, ...prev]);
-      sendTestPushNotification({
-        title: 'Rencana Perjalanan Tersimpan',
-        body: `Trip ke ${newPlan.destination} (${newPlan.date}) via ${newPlan.transport} telah ditambahkan ke jadwalmu.`,
-        data: {
-          screen: 'TravelPlan',
-          category: 'Rencana Perjalanan',
-          actionLabel: 'Lihat Rencana Perjalanan',
-        },
-      }).catch(() => {});
+      if (userPreferences.notificationsEnabled) {
+        sendTestPushNotification({
+          title: 'Rencana Perjalanan Tersimpan',
+          body: `Trip ke ${newPlan.destination} (${newPlan.date}) via ${newPlan.transport} telah ditambahkan ke jadwalmu.`,
+          data: {
+            screen: 'TravelPlan',
+            category: 'Rencana Perjalanan',
+            actionLabel: 'Lihat Rencana Perjalanan',
+          },
+        }).catch(() => {});
+      }
       if (!networkService.isConnected()) {
         Alert.alert('Sukses (Offline)', 'Rencana berhasil ditambahkan ke draft offline perangkat.');
       } else {
@@ -578,6 +584,14 @@ export const HomeScreen: React.FC = () => {
             </View>
 
             <View style={styles.headerRightActions}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => navigate('Settings')}
+                style={styles.bellIconBtn}
+              >
+                <Ionicons name="settings-outline" size={21} color="#ffffff" />
+              </TouchableOpacity>
+
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => navigate('NotificationDetail')}
@@ -1007,6 +1021,17 @@ export const HomeScreen: React.FC = () => {
             >
               <Ionicons name="camera-outline" size={19} color="#3d4d29" />
               <Text style={styles.accountActionText}>Ganti Foto Profil (Kamera / Galeri)</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.accountActionBtn}
+              onPress={() => {
+                setIsAccountMenuOpen(false);
+                navigate('Settings');
+              }}
+            >
+              <Ionicons name="settings-outline" size={19} color="#3d4d29" />
+              <Text style={styles.accountActionText}>Settings & Preferensi</Text>
             </TouchableOpacity>
 
             <TouchableOpacity

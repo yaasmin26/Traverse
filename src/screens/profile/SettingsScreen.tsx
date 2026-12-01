@@ -1,0 +1,502 @@
+/**
+ * ============================================================================
+ * [SPRINT 10 - TASK 01: IMPLEMENT GLOBAL STATE]
+ * Halaman Settings yang berbagi satu sumber Global State (Context API)
+ * bersama halaman Home dan Profile.
+ * ============================================================================
+ */
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Switch,
+  TextInput,
+  Image,
+  Alert,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useApp } from '../../context/AppContext';
+import { AppAssets } from '../../assets';
+import { colors } from '../../theme/colors';
+
+export const SettingsScreen: React.FC = () => {
+  const {
+    goBack,
+    navigate,
+    user,
+    updateUser,
+    userPreferences,
+    updatePreferences,
+    resetPreferences,
+  } = useApp();
+
+  const [quickName, setQuickName] = useState(user.name);
+  const [quickEmail, setQuickEmail] = useState(user.email);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+
+  // Sinkronkan input apabila data pengguna diubah dari Profile
+  useEffect(() => {
+    setQuickName(user.name);
+    setQuickEmail(user.email);
+  }, [user.name, user.email]);
+
+  const handleSaveAccountFromSettings = () => {
+    const trimmedName = quickName.trim();
+    const trimmedEmail = quickEmail.trim();
+    if (!trimmedName) {
+      Alert.alert('Perhatian', 'Nama pengguna tidak boleh kosong.');
+      return;
+    }
+    updateUser({
+      name: trimmedName,
+      username: trimmedName,
+      email: trimmedEmail || user.email,
+    });
+    setSaveFeedback('Perubahan tersinkron ke Home, Profile, dan Settings.');
+    setTimeout(() => setSaveFeedback(null), 3500);
+  };
+
+  const formattedBalance =
+    userPreferences.preferredCurrency === 'USD'
+      ? `$ ${(user.balance / 15500).toFixed(2)}`
+      : `Rp ${user.balance.toLocaleString('id-ID')}`;
+
+  return (
+    <LinearGradient
+      colors={['#faf9d5', '#b9cb9c', '#7f9c5d']}
+      style={styles.container}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 1 }}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.topBanner}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={goBack}
+            style={styles.backBtn}
+          >
+            <Ionicons name="chevron-back" size={26} color="#ffffff" />
+          </TouchableOpacity>
+          <View style={styles.bannerTextWrap}>
+            <Text style={styles.bannerTitle}>Settings</Text>
+            <Text style={styles.bannerSubtitle}>
+              Data akun & preferensi tersinkron lintas halaman
+            </Text>
+          </View>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => navigate('MainTabs', 'home')}
+            style={styles.homeShortcut}
+          >
+            <Ionicons name="home-outline" size={20} color="#586d42" />
+          </TouchableOpacity>
+        </View>
+
+        {/* 1. Data Pengguna dari Global State (tersinkron dengan Home & Profile) */}
+        <View style={styles.card}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.cardTitle}>Akun Pengguna</Text>
+            <TouchableOpacity
+              onPress={() => navigate('MainTabs', 'profile')}
+              style={styles.linkPill}
+            >
+              <Text style={styles.linkPillText}>Buka Profile →</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.userRow}>
+            <Image
+              source={user.avatarUri ? { uri: user.avatarUri } : AppAssets.avatarYaasmin}
+              style={styles.avatar}
+              resizeMode="cover"
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.userName}>{user.name}</Text>
+              <Text style={styles.userEmail}>{user.email}</Text>
+              <View style={styles.tierRow}>
+                <Text style={styles.tierBadge}>★ {user.tier}</Text>
+                <Text style={styles.balanceText}>{formattedBalance}</Text>
+              </View>
+            </View>
+          </View>
+
+          <Text style={styles.inputLabel}>Nama Tampilan</Text>
+          <TextInput
+            style={styles.input}
+            value={quickName}
+            onChangeText={setQuickName}
+            placeholder="Nama pengguna"
+            placeholderTextColor="#94a3b8"
+          />
+
+          <Text style={styles.inputLabel}>Email Akun</Text>
+          <TextInput
+            style={styles.input}
+            value={quickEmail}
+            onChangeText={setQuickEmail}
+            placeholder="Email pengguna"
+            keyboardType="email-address"
+            placeholderTextColor="#94a3b8"
+          />
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleSaveAccountFromSettings}
+            style={styles.saveBtn}
+          >
+            <Ionicons name="checkmark-circle-outline" size={18} color="#ffffff" />
+            <Text style={styles.saveBtnText}>Simpan & Sinkronkan</Text>
+          </TouchableOpacity>
+
+          {saveFeedback && (
+            <View style={styles.feedbackBox}>
+              <Text style={styles.feedbackText}>{saveFeedback}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* 2. Preferensi Aplikasi (Global State) */}
+        <View style={styles.card}>
+          <Text style={[styles.cardTitle, { marginBottom: 10 }]}>Preferensi Aplikasi</Text>
+
+          <View style={styles.switchRow}>
+            <View style={styles.switchTextWrap}>
+              <Text style={styles.switchTitle}>Notifikasi Perjalanan & Promo</Text>
+              <Text style={styles.switchSub}>
+                Terima pengingat e-ticket dan penawaran wisata
+              </Text>
+            </View>
+            <Switch
+              value={userPreferences.notificationsEnabled}
+              onValueChange={(val) =>
+                updatePreferences({ notificationsEnabled: val })
+              }
+              trackColor={{ false: '#cbd5e1', true: '#7f9c5d' }}
+              thumbColor={userPreferences.notificationsEnabled ? '#3b5228' : '#f8fafc'}
+            />
+          </View>
+
+          <View style={[styles.switchRow, { borderBottomWidth: 0 }]}>
+            <View style={styles.switchTextWrap}>
+              <Text style={styles.switchTitle}>Deteksi Lokasi GPS Otomatis</Text>
+              <Text style={styles.switchSub}>
+                Gunakan lokasi saat ini untuk rute dan destinasi terdekat
+              </Text>
+            </View>
+            <Switch
+              value={userPreferences.locationTrackingEnabled}
+              onValueChange={(val) =>
+                updatePreferences({ locationTrackingEnabled: val })
+              }
+              trackColor={{ false: '#cbd5e1', true: '#7f9c5d' }}
+              thumbColor={
+                userPreferences.locationTrackingEnabled ? '#3b5228' : '#f8fafc'
+              }
+            />
+          </View>
+
+          <Text style={styles.inputLabel}>Bahasa Aplikasi</Text>
+          <View style={styles.segmentRow}>
+            {(
+              [
+                { key: 'id', label: 'Bahasa Indonesia' },
+                { key: 'en', label: 'English' },
+              ] as const
+            ).map((lang) => {
+              const active = userPreferences.preferredLanguage === lang.key;
+              return (
+                <TouchableOpacity
+                  key={lang.key}
+                  onPress={() => updatePreferences({ preferredLanguage: lang.key })}
+                  style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      active && styles.segmentTextActive,
+                    ]}
+                  >
+                    {lang.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.inputLabel}>Mata Uang Tampilan</Text>
+          <View style={styles.segmentRow}>
+            {(
+              [
+                { key: 'IDR', label: 'IDR (Rupiah)' },
+                { key: 'USD', label: 'USD (Dollar)' },
+              ] as const
+            ).map((curr) => {
+              const active = userPreferences.preferredCurrency === curr.key;
+              return (
+                <TouchableOpacity
+                  key={curr.key}
+                  onPress={() => updatePreferences({ preferredCurrency: curr.key })}
+                  style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      active && styles.segmentTextActive,
+                    ]}
+                  >
+                    {curr.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={resetPreferences}
+            style={styles.resetPrefBtn}
+          >
+            <Text style={styles.resetPrefText}>Kembalikan Preferensi Default</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ height: 50 }} />
+      </ScrollView>
+    </LinearGradient>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 46,
+  },
+  topBanner: {
+    backgroundColor: '#566e43',
+    borderRadius: 24,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  backBtn: {
+    padding: 4,
+    marginRight: 8,
+  },
+  bannerTextWrap: {
+    flex: 1,
+  },
+  bannerTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  bannerSubtitle: {
+    fontSize: 11.5,
+    color: '#e6f3d8',
+    marginTop: 2,
+  },
+  homeShortcut: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#fbfce8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  card: {
+    backgroundColor: '#fbfce8',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 5,
+    elevation: 3,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  linkPill: {
+    backgroundColor: '#e6f3d8',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  linkPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#3d5a27',
+  },
+  userRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#dce6ca',
+    marginBottom: 12,
+  },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+  },
+  userName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  userEmail: {
+    fontSize: 12,
+    color: '#5a6b48',
+  },
+  tierRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  tierBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#3b5228',
+  },
+  balanceText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#586d42',
+  },
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4e603c',
+    marginBottom: 5,
+    marginTop: 6,
+  },
+  input: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#d7e2c5',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13.5,
+    color: colors.primaryDark,
+    marginBottom: 6,
+  },
+  saveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#586d42',
+    borderRadius: 12,
+    paddingVertical: 11,
+    marginTop: 6,
+  },
+  saveBtnText: {
+    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  feedbackBox: {
+    marginTop: 8,
+    backgroundColor: '#e6f3d8',
+    borderRadius: 10,
+    padding: 9,
+  },
+  feedbackText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#283818',
+    textAlign: 'center',
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#edf2e4',
+    gap: 10,
+  },
+  switchTextWrap: {
+    flex: 1,
+  },
+  switchTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  switchSub: {
+    fontSize: 11.5,
+    color: '#5a6b48',
+    marginTop: 2,
+  },
+  segmentRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 6,
+  },
+  segmentBtn: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: '#586d42',
+    borderColor: '#586d42',
+  },
+  segmentText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  segmentTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  resetPrefBtn: {
+    marginTop: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  resetPrefText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#b85d19',
+  },
+});
