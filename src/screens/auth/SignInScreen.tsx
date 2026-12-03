@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -21,11 +21,20 @@ import { apiService, ApiError } from '../../services/apiService';
 import { networkService } from '../../services/networkService';
 
 export const SignInScreen: React.FC = () => {
-  const { navigate, setUser, setAuthToken } = useApp();
-  const [username, setUsername] = useState('Elvira');
+  const { navigate, user, setUser, setAuthToken } = useApp();
+  const [username, setUsername] = useState(
+    user.username && user.username !== 'Yaasmin' ? user.username : 'Elvira'
+  );
   const [password, setPassword] = useState('password123');
   const [isLoading, setIsLoading] = useState(false);
   const [loginError, setLoginError] = useState<ApiError | null>(null);
+
+  // Pulihkan username dari AsyncStorage jika berbeda dari nilai awal default
+  useEffect(() => {
+    if (user.username && user.username !== 'Yaasmin') {
+      setUsername(user.username);
+    }
+  }, [user.username]);
 
   const handleLogin = async () => {
     setLoginError(null);

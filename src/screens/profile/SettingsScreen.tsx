@@ -1,8 +1,8 @@
 /**
  * ============================================================================
- * [SPRINT 10 - TASK 01: IMPLEMENT GLOBAL STATE]
- * Halaman Settings yang berbagi satu sumber Global State (Context API)
- * bersama halaman Home dan Profile.
+ * [SPRINT 10 - TASK 01 & 02: GLOBAL STATE & ASYNCSTORAGE PERSISTENCE]
+ * Halaman Settings yang berbagi Global State (Context API) bersama Home & Profile,
+ * serta menyimpan & memulihkan preferensi/akun lewat AsyncStorage.
  * ============================================================================
  */
 import React, { useState, useEffect } from 'react';
@@ -32,19 +32,23 @@ export const SettingsScreen: React.FC = () => {
     userPreferences,
     updatePreferences,
     resetPreferences,
+    isStorageHydrated,
+    lastPersistedAt,
+    savePreferencesNow,
   } = useApp();
 
   const [quickName, setQuickName] = useState(user.name);
   const [quickEmail, setQuickEmail] = useState(user.email);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [prefFeedback, setPrefFeedback] = useState<string | null>(null);
 
-  // Sinkronkan input apabila data pengguna diubah dari Profile
+  // Sinkronkan input apabila data pengguna diubah dari Profile atau dipulihkan dari AsyncStorage
   useEffect(() => {
     setQuickName(user.name);
     setQuickEmail(user.email);
   }, [user.name, user.email]);
 
-  const handleSaveAccountFromSettings = () => {
+  const handleSaveAccountFromSettings = async () => {
     const trimmedName = quickName.trim();
     const trimmedEmail = quickEmail.trim();
     if (!trimmedName) {
@@ -56,8 +60,19 @@ export const SettingsScreen: React.FC = () => {
       username: trimmedName,
       email: trimmedEmail || user.email,
     });
-    setSaveFeedback('Perubahan tersinkron ke Home, Profile, dan Settings.');
+    await savePreferencesNow();
+    setSaveFeedback('Tersimpan ke AsyncStorage & tersinkron ke Home, Profile, dan Settings.');
     setTimeout(() => setSaveFeedback(null), 3500);
+  };
+
+  const handleSavePreferencesToStorage = async () => {
+    const ok = await savePreferencesNow();
+    if (ok) {
+      setPrefFeedback('Preferensi berhasil disimpan ke AsyncStorage. Tutup & buka ulang aplikasi untuk verifikasi.');
+      setTimeout(() => setPrefFeedback(null), 4000);
+    } else {
+      Alert.alert('Gagal Menyimpan', 'Terjadi kendala saat menyimpan preferensi ke AsyncStorage.');
+    }
   };
 
   const formattedBalance =
@@ -163,9 +178,25 @@ export const SettingsScreen: React.FC = () => {
           )}
         </View>
 
-        {/* 2. Preferensi Aplikasi (Global State) */}
+        {/* 2. Preferensi Aplikasi (Global State + AsyncStorage Persistence) */}
         <View style={styles.card}>
-          <Text style={[styles.cardTitle, { marginBottom: 10 }]}>Preferensi Aplikasi</Text>
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.cardTitle}>Preferensi Aplikasi</Text>
+            <View style={styles.storagePill}>
+              <Ionicons
+                name={isStorageHydrated ? 'cloud-done-outline' : 'sync-outline'}
+                size={13}
+                color="#2f4b1f"
+              />
+              <Text style={styles.storagePillText}>
+                {isStorageHydrated
+                  ? lastPersistedAt
+                    ? `AsyncStorage • ${lastPersistedAt}`
+                    : 'AsyncStorage Siap'
+                  : 'Memuat...'}
+              </Text>
+            </View>
+          </View>
 
           <View style={styles.switchRow}>
             <View style={styles.switchTextWrap}>
@@ -258,6 +289,21 @@ export const SettingsScreen: React.FC = () => {
               );
             })}
           </View>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleSavePreferencesToStorage}
+            style={[styles.saveBtn, { marginTop: 12 }]}
+          >
+            <Ionicons name="save-outline" size={18} color="#ffffff" />
+            <Text style={styles.saveBtnText}>Simpan Preferensi (AsyncStorage)</Text>
+          </TouchableOpacity>
+
+          {prefFeedback && (
+            <View style={styles.feedbackBox}>
+              <Text style={styles.feedbackText}>{prefFeedback}</Text>
+            </View>
+          )}
 
           <TouchableOpacity
             activeOpacity={0.75}
@@ -353,6 +399,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#3d5a27',
+  },
+  storagePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#e6f3d8',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  storagePillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#2f4b1f',
   },
   userRow: {
     flexDirection: 'row',

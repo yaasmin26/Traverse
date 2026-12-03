@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { Alert } from 'react-native';
 import { AppAssets } from '../assets';
 import { notificationService } from '../services/notificationService';
+import { persistenceService } from '../services/persistenceService';
 import {
   DeviceRegistrationResult,
   NotificationAppState,
@@ -239,11 +240,27 @@ interface AppContextType {
   selectedMapDestinationId: string | null;
   setSelectedMapDestinationId: (id: string | null) => void;
 
-  // [SPRINT 10 - TASK 01: IMPLEMENT GLOBAL STATE]
+  // [SPRINT 10 - TASK 01 & 02: GLOBAL STATE & PERSISTENCE]
   userPreferences: UserPreferences;
   updatePreferences: (updated: Partial<UserPreferences>) => void;
   resetPreferences: () => void;
+  isStorageHydrated: boolean;
+  lastPersistedAt: string | null;
+  savePreferencesNow: () => Promise<boolean>;
 }
+
+const defaultUserProfile: UserProfile = {
+  name: 'Yaasmin',
+  username: 'Yaasmin',
+  phone: '+62 812 8976 9946',
+  email: 'priasigma@gmail.com',
+  address: 'Malang, Jawa Timur',
+  dob: '11 Mei 2002',
+  gender: 'Female',
+  avatarUri: null,
+  balance: 150000,
+  tier: 'Platinum Member',
+};
 
 const defaultUserPreferences: UserPreferences = {
   notificationsEnabled: true,
@@ -421,6 +438,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   const setAuthToken = (token: string | null) => {
     setAuthTokenState(token);
+    persistenceService.saveAuthToken(token).catch(() => {});
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         if (token) {
@@ -445,18 +463,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     Alert.alert('Sesi Berakhir', 'Anda telah berhasil logout. Token sesi telah dihapus.');
   };
 
-  const [user, setUser] = useState<UserProfile>({
-    name: 'Yaasmin',
-    username: 'Yaasmin',
-    phone: '+62 812 8976 9946',
-    email: 'priasigma@gmail.com',
-    address: 'Malang, Jawa Timur',
-    dob: '11 Mei 2002',
-    gender: 'Female',
-    avatarUri: null,
-    balance: 150000,
-    tier: 'Platinum Member',
-  });
+  const [user, setUser] = useState<UserProfile>(defaultUserProfile);
 
   const [travelPlan, setTravelPlan] = useState<TravelPlanState>(defaultTravelPlan);
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>(initialSavedPlans);
@@ -533,6 +540,97 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [pendingNotificationNav, setPendingNotificationNav] = useState<NotificationPayload | null>(null);
   const [selectedMapDestinationId, setSelectedMapDestinationId] = useState<string | null>('kayutangan');
   const [userPreferences, setUserPreferences] = useState<UserPreferences>(defaultUserPreferences);
+  const [isStorageHydrated, setIsStorageHydrated] = useState<boolean>(false);
+  const [lastPersistedAt, setLastPersistedAt] = useState<string | null>(null);
+  const hasHydratedRef = useRef<boolean>(false);
+
+  // [SPRINT 10 - TASK 02: LOAD PERSISTED STATE DARI ASYNCSTORAGE SAAT APP DIMULAI]
+  useEffect(() => {
+    let isMounted = true;
+    persistenceService
+      .loadPersistedState()
+      .then((persisted) => {
+        if (!isMounted) return;
+
+        if (persisted.userPreferences) {
+          setUserPreferences({
+            ...defaultUserPreferences,
+            ...persisted.userPreferences,
+          });
+        }
+        if (persisted.user) {
+          setUser({
+            ...defaultUserProfile,
+            ...persisted.user,
+          });
+        }
+        if (persisted.travelPlan) {
+          setTravelPlan({
+            ...defaultTravelPlan,
+            ...persisted.travelPlan,
+            categories: {
+              ...defaultTravelPlan.categories,
+              ...(persisted.travelPlan.categories || {}),
+            },
+          });
+        }
+        if (persisted.savedPlans && Array.isArray(persisted.savedPlans)) {
+          const restoredPlans = persisted.savedPlans.map((plan) => {
+            const defaultPlan = initialSavedPlans.find((item) => item.id === plan.id);
+            const safeImage =
+              typeof plan.image === 'number' || !plan.image
+                ? defaultPlan?.image || AppAssets.ticketPlaceKayutangan
+                : plan.image;
+            return { ...plan, image: safeImage };
+          });
+          setSavedPlans(restoredPlans);
+        }
+        if (persisted.bookingHistory && Array.isArray(persisted.bookingHistory)) {
+          setBookingHistory(persisted.bookingHistory);
+        }
+        if (persisted.hasStoredAuthToken) {
+          setAuthTokenState(persisted.authToken);
+        }
+        if (persisted.lastSavedAt) {
+          setLastPersistedAt(persisted.lastSavedAt);
+        }
+      })
+      .finally(() => {
+        if (!isMounted) return;
+        hasHydratedRef.current = true;
+        setIsStorageHydrated(true);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Auto-persist setiap perubahan data penting ke AsyncStorage setelah hydration selesai
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    persistenceService.saveUserPreferences(userPreferences).then(setLastPersistedAt);
+  }, [userPreferences]);
+
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    persistenceService.saveUserProfile(user).then(setLastPersistedAt);
+  }, [user]);
+
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    persistenceService.saveTravelPlan(travelPlan).then(setLastPersistedAt);
+  }, [travelPlan]);
+
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    persistenceService.saveSavedPlans(savedPlans).then(setLastPersistedAt);
+  }, [savedPlans]);
+
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    persistenceService.saveBookingHistory(bookingHistory).then(setLastPersistedAt);
+  }, [bookingHistory]);
 
   const registerPushNotifications = async (customBackendUrl?: string) => {
     const urlToUse = customBackendUrl !== undefined ? customBackendUrl : pushBackendUrl;
@@ -789,7 +887,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setUser((prev) => ({ ...prev, ...updated }));
   };
 
-  // [SPRINT 10 - TASK 01: GLOBAL STATE PREFERENCES]
+  // [SPRINT 10 - TASK 01 & 02: GLOBAL STATE PREFERENCES + ASYNCSTORAGE]
   const updatePreferences = (updated: Partial<UserPreferences>) => {
     setUserPreferences((prev) => ({ ...prev, ...updated }));
   };
@@ -798,20 +896,26 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setUserPreferences(defaultUserPreferences);
   };
 
+  const savePreferencesNow = async (): Promise<boolean> => {
+    try {
+      const savedTime = await persistenceService.saveAllImportantState({
+        userPreferences,
+        user,
+        travelPlan,
+        savedPlans,
+        bookingHistory,
+      });
+      setLastPersistedAt(savedTime);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const resetUserData = () => {
-    setUser({
-      name: 'Yaasmin',
-      username: 'Yaasmin',
-      phone: '+62 812 8976 9946',
-      email: 'priasigma@gmail.com',
-      address: 'Malang, Jawa Timur',
-      dob: '11 Mei 2002',
-      gender: 'Female',
-      avatarUri: null,
-      balance: 150000,
-      tier: 'Platinum Member',
-    });
+    setUser(defaultUserProfile);
     setUserPreferences(defaultUserPreferences);
+    setTravelPlan(defaultTravelPlan);
     setBookingHistory(initialBookings);
     setSavedPlans(initialSavedPlans);
   };
@@ -948,6 +1052,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         userPreferences,
         updatePreferences,
         resetPreferences,
+        isStorageHydrated,
+        lastPersistedAt,
+        savePreferencesNow,
       }}
     >
       {children}

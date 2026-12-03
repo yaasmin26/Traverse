@@ -24,7 +24,12 @@ import { ApiDemoBar } from '../../components/ApiDemoBar';
 import { CameraPickerModal } from '../../components/CameraPickerModal';
 
 export const ProfileScreen: React.FC = () => {
-  const { user, updateUser, resetUserData, navigate, logout, authToken } = useApp();
+  const { user, updateUser, resetUserData, navigate, logout, authToken, userPreferences } = useApp();
+
+  const formattedBalance =
+    userPreferences.preferredCurrency === 'USD'
+      ? `$ ${(user.balance / 15500).toFixed(2)}`
+      : `Rp ${user.balance.toLocaleString('id-ID')}`;
 
   // Modals
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -233,7 +238,7 @@ export const ProfileScreen: React.FC = () => {
               <View style={styles.balanceValueRow}>
                 <Ionicons name="compass-outline" size={18} color="#364522" />
                 <Text style={styles.balanceValueText}>
-                  Rp {user.balance.toLocaleString('id-ID')}
+                  {formattedBalance}
                 </Text>
               </View>
             </View>
