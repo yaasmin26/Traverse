@@ -6,6 +6,7 @@ import { AppProvider, useApp } from './src/context/AppContext';
 import { WebContainer } from './src/components/WebContainer';
 import { BottomTabBar } from './src/components/BottomTabBar';
 import { InAppNotificationBanner } from './src/components/InAppNotificationBanner';
+import { LifecycleStatusBanner } from './src/components/LifecycleStatusBanner';
 import { notificationService } from './src/services/notificationService';
 
 // Auth Screens (Modul 1: Splash, Login, Create Account, Forgot Password)
@@ -54,6 +55,8 @@ const RootNavigator: React.FC = () => {
     handleNotificationResponsePayload,
     activeBannerNotification,
     dismissBannerNotification,
+    lifecycleFeedback,
+    dismissLifecycleFeedback,
   } = useApp();
   const screenFadeAnim = useRef(new Animated.Value(1)).current;
   const prevScreen = useRef(currentScreen);
@@ -232,6 +235,23 @@ const RootNavigator: React.FC = () => {
       <Animated.View style={[styles.screenContainer, { opacity: screenFadeAnim }]}>
         {renderScreen()}
       </Animated.View>
+
+      <LifecycleStatusBanner
+        message={
+          currentScreen !== 'Splash' &&
+          currentScreen !== 'Settings' &&
+          !activeBannerNotification
+            ? lifecycleFeedback
+            : null
+        }
+        onPress={() => {
+          dismissLifecycleFeedback();
+          if (authToken) {
+            navigate('Settings');
+          }
+        }}
+        onDismiss={dismissLifecycleFeedback}
+      />
 
       {showBottomBar && <BottomTabBar />}
     </View>

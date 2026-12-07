@@ -198,3 +198,29 @@ export interface UserPreferences {
   preferredLanguage: 'id' | 'en';
   preferredCurrency: 'IDR' | 'USD';
 }
+
+// ----------------------------------------------------------------------------
+// [SPRINT 10 - TASK 03: APP LIFECYCLE (AppState)]
+// ----------------------------------------------------------------------------
+export type AppLifecycleState =
+  | 'active'
+  | 'background'
+  | 'inactive'
+  | 'unknown'
+  | 'extension';
+
+export type LifecycleTransitionType =
+  | 'to_background'
+  | 'to_foreground'
+  | 'inactive'
+  | 'other';
+
+export interface LifecycleEventRecord {
+  id: string;
+  fromState: AppLifecycleState;
+  toState: AppLifecycleState;
+  transitionType: LifecycleTransitionType;
+  timestamp: string;
+  durationInBackgroundSec?: number;
+  actionTaken: string;
+}
