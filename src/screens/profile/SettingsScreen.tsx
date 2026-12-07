@@ -1,8 +1,9 @@
 /**
  * ============================================================================
- * [SPRINT 10 - TASK 01 & 02: GLOBAL STATE & ASYNCSTORAGE PERSISTENCE]
+ * [SPRINT 10 - TASK 01, 02 & 03: GLOBAL STATE, PERSISTENCE & APP LIFECYCLE]
  * Halaman Settings yang berbagi Global State (Context API) bersama Home & Profile,
- * serta menyimpan & memulihkan preferensi/akun lewat AsyncStorage.
+ * menyimpan & memulihkan preferensi/akun lewat AsyncStorage, serta memantau
+ * transisi Foreground/Background melalui React Native AppState.
  * ============================================================================
  */
 import React, { useState, useEffect } from 'react';
@@ -35,6 +36,14 @@ export const SettingsScreen: React.FC = () => {
     isStorageHydrated,
     lastPersistedAt,
     savePreferencesNow,
+    appLifecycleState,
+    lastBackgroundAt,
+    lastForegroundAt,
+    lastBackgroundDurationSec,
+    foregroundResumeCount,
+    lifecycleEvents,
+    lifecycleFeedback,
+    clearLifecycleEvents,
   } = useApp();
 
   const [quickName, setQuickName] = useState(user.name);
@@ -314,6 +323,112 @@ export const SettingsScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
+        {/* 3. Status App Lifecycle (Task 03 - React Native AppState) */}
+        <View style={styles.card}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.cardTitle}>Lifecycle Aplikasi (AppState)</Text>
+            <View
+              style={[
+                styles.lifecycleBadge,
+                appLifecycleState === 'active'
+                  ? styles.lifecycleBadgeActive
+                  : styles.lifecycleBadgeBg,
+              ]}
+            >
+              <Ionicons
+                name={
+                  appLifecycleState === 'active'
+                    ? 'radio-button-on'
+                    : 'pause-circle-outline'
+                }
+                size={12}
+                color={appLifecycleState === 'active' ? '#1f4d27' : '#9a4d09'}
+              />
+              <Text
+                style={[
+                  styles.lifecycleBadgeText,
+                  appLifecycleState !== 'active' && { color: '#9a4d09' },
+                ]}
+              >
+                {appLifecycleState === 'active'
+                  ? 'ACTIVE (Foreground)'
+                  : appLifecycleState.toUpperCase()}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.lifecycleGrid}>
+            <View style={styles.lifecycleStatBox}>
+              <Text style={styles.lifecycleStatLabel}>Kembali ke Foreground</Text>
+              <Text style={styles.lifecycleStatValue}>{foregroundResumeCount}x</Text>
+            </View>
+            <View style={styles.lifecycleStatBox}>
+              <Text style={styles.lifecycleStatLabel}>Durasi Background</Text>
+              <Text style={styles.lifecycleStatValue}>
+                {lastBackgroundDurationSec !== null
+                  ? `${lastBackgroundDurationSec} detik`
+                  : '-'}
+              </Text>
+            </View>
+            <View style={styles.lifecycleStatBox}>
+              <Text style={styles.lifecycleStatLabel}>Terakhir Background</Text>
+              <Text style={styles.lifecycleStatValue}>
+                {lastBackgroundAt || 'Belum ada'}
+              </Text>
+            </View>
+            <View style={styles.lifecycleStatBox}>
+              <Text style={styles.lifecycleStatLabel}>Terakhir Aktif</Text>
+              <Text style={styles.lifecycleStatValue}>
+                {lastForegroundAt || 'Belum ada'}
+              </Text>
+            </View>
+          </View>
+
+          {lifecycleFeedback && (
+            <View style={styles.feedbackBox}>
+              <Text style={styles.feedbackText}>{lifecycleFeedback}</Text>
+            </View>
+          )}
+
+          <View style={styles.lifecycleHintBox}>
+            <Ionicons name="information-circle-outline" size={16} color="#4e603c" />
+            <Text style={styles.lifecycleHintText}>
+              Uji: Pindah ke aplikasi lain atau tab browser lain, lalu kembali ke Traverse. Data akun, preferensi, & UI otomatis tersimpan saat background dan tetap konsisten saat kembali aktif.
+            </Text>
+          </View>
+
+          <Text style={styles.inputLabel}>Riwayat Transisi AppState</Text>
+          {lifecycleEvents.length === 0 ? (
+            <Text style={styles.lifecycleEmptyText}>
+              Belum ada perpindahan foreground/background pada sesi ini.
+            </Text>
+          ) : (
+            <View style={styles.lifecycleLogList}>
+              {lifecycleEvents.slice(0, 5).map((ev) => (
+                <View key={ev.id} style={styles.lifecycleLogItem}>
+                  <View style={styles.lifecycleLogHeader}>
+                    <Text style={styles.lifecycleLogTransition}>
+                      {ev.fromState} → {ev.toState}
+                    </Text>
+                    <Text style={styles.lifecycleLogTime}>{ev.timestamp}</Text>
+                  </View>
+                  <Text style={styles.lifecycleLogAction}>{ev.actionTaken}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {lifecycleEvents.length > 0 && (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={clearLifecycleEvents}
+              style={styles.resetPrefBtn}
+            >
+              <Text style={styles.resetPrefText}>Bersihkan Log Lifecycle</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
         <View style={{ height: 50 }} />
       </ScrollView>
     </LinearGradient>
@@ -558,5 +673,103 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#b85d19',
+  },
+  lifecycleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  lifecycleBadgeActive: {
+    backgroundColor: '#dff4e2',
+  },
+  lifecycleBadgeBg: {
+    backgroundColor: '#fdebd3',
+  },
+  lifecycleBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#1f4d27',
+  },
+  lifecycleGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 8,
+  },
+  lifecycleStatBox: {
+    width: '48%',
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#dce6ca',
+  },
+  lifecycleStatLabel: {
+    fontSize: 10.5,
+    color: '#5a6b48',
+    fontWeight: '600',
+  },
+  lifecycleStatValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primaryDark,
+    marginTop: 2,
+  },
+  lifecycleHintBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    backgroundColor: '#eef5e2',
+    borderRadius: 10,
+    padding: 9,
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  lifecycleHintText: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#3d4d29',
+    lineHeight: 16,
+  },
+  lifecycleEmptyText: {
+    fontSize: 12,
+    color: '#6b7a59',
+    fontStyle: 'italic',
+    paddingVertical: 6,
+  },
+  lifecycleLogList: {
+    gap: 6,
+    marginTop: 4,
+  },
+  lifecycleLogItem: {
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+    padding: 9,
+    borderWidth: 1,
+    borderColor: '#e2ead4',
+  },
+  lifecycleLogHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  lifecycleLogTransition: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#3b5228',
+  },
+  lifecycleLogTime: {
+    fontSize: 11,
+    color: '#6b7a59',
+    fontWeight: '600',
+  },
+  lifecycleLogAction: {
+    fontSize: 11.5,
+    color: '#4e603c',
   },
 });

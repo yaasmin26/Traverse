@@ -1,10 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState, AppStateStatus } from 'react-native';
 import { AppAssets } from '../assets';
 import { notificationService } from '../services/notificationService';
 import { persistenceService } from '../services/persistenceService';
 import {
+  AppLifecycleState,
   DeviceRegistrationResult,
+  LifecycleEventRecord,
+  LifecycleTransitionType,
   NotificationAppState,
   NotificationPayload,
   PushNotificationRecord,
@@ -247,6 +250,18 @@ interface AppContextType {
   isStorageHydrated: boolean;
   lastPersistedAt: string | null;
   savePreferencesNow: () => Promise<boolean>;
+
+  // [SPRINT 10 - TASK 03: APP LIFECYCLE HANDLING (AppState)]
+  appLifecycleState: AppStateStatus;
+  isAppInBackground: boolean;
+  lastBackgroundAt: string | null;
+  lastForegroundAt: string | null;
+  lastBackgroundDurationSec: number | null;
+  foregroundResumeCount: number;
+  lifecycleEvents: LifecycleEventRecord[];
+  lifecycleFeedback: string | null;
+  dismissLifecycleFeedback: () => void;
+  clearLifecycleEvents: () => void;
 }
 
 const defaultUserProfile: UserProfile = {
@@ -544,6 +559,34 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [lastPersistedAt, setLastPersistedAt] = useState<string | null>(null);
   const hasHydratedRef = useRef<boolean>(false);
 
+  // [SPRINT 10 - TASK 03: STATE & REFS UNTUK APP LIFECYCLE]
+  const [appLifecycleState, setAppLifecycleState] = useState<AppStateStatus>(AppState.currentState);
+  const [lastBackgroundAt, setLastBackgroundAt] = useState<string | null>(null);
+  const [lastForegroundAt, setLastForegroundAt] = useState<string | null>(null);
+  const [lastBackgroundDurationSec, setLastBackgroundDurationSec] = useState<number | null>(null);
+  const [foregroundResumeCount, setForegroundResumeCount] = useState<number>(0);
+  const [lifecycleEvents, setLifecycleEvents] = useState<LifecycleEventRecord[]>([]);
+  const [lifecycleFeedback, setLifecycleFeedback] = useState<string | null>(null);
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const backgroundStartedMsRef = useRef<number | null>(null);
+  const latestImportantStateRef = useRef({
+    userPreferences,
+    user,
+    travelPlan,
+    savedPlans,
+    bookingHistory,
+  });
+
+  useEffect(() => {
+    latestImportantStateRef.current = {
+      userPreferences,
+      user,
+      travelPlan,
+      savedPlans,
+      bookingHistory,
+    };
+  }, [userPreferences, user, travelPlan, savedPlans, bookingHistory]);
+
   // [SPRINT 10 - TASK 02: LOAD PERSISTED STATE DARI ASYNCSTORAGE SAAT APP DIMULAI]
   useEffect(() => {
     let isMounted = true;
@@ -631,6 +674,140 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     if (!hasHydratedRef.current) return;
     persistenceService.saveBookingHistory(bookingHistory).then(setLastPersistedAt);
   }, [bookingHistory]);
+
+  // [SPRINT 10 - TASK 03: DETEKSI PERPINDAHAN FOREGROUND & BACKGROUND VIA AppState]
+  useEffect(() => {
+    const formatLifecycleTime = () =>
+      new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+
+    const subscription = AppState.addEventListener(
+      'change',
+      (nextAppState: AppStateStatus) => {
+        const prevState = appStateRef.current;
+        if (prevState === nextAppState) return;
+
+        appStateRef.current = nextAppState;
+        setAppLifecycleState(nextAppState);
+        const nowLabel = formatLifecycleTime();
+
+        const isGoingToBackground =
+          nextAppState === 'background' || nextAppState === 'inactive';
+        const isReturningToForeground =
+          (prevState === 'background' || prevState === 'inactive') &&
+          nextAppState === 'active';
+
+        if (isGoingToBackground) {
+          if (backgroundStartedMsRef.current === null) {
+            backgroundStartedMsRef.current = Date.now();
+          }
+          setLastBackgroundAt(nowLabel);
+
+          // Simpan state penting ke AsyncStorage sebelum aplikasi berpindah ke background
+          if (hasHydratedRef.current) {
+            persistenceService
+              .saveAllImportantState(latestImportantStateRef.current)
+              .then((savedTime) => {
+                setLastPersistedAt(savedTime);
+              })
+              .catch(() => {});
+          }
+
+          const transitionType: LifecycleTransitionType =
+            nextAppState === 'background' ? 'to_background' : 'inactive';
+          const actionTaken =
+            nextAppState === 'background'
+              ? 'Menyimpan otomatis data penting ke AsyncStorage saat masuk background.'
+              : 'Menyiapkan penyimpanan state saat transisi inactive.';
+
+          setLifecycleEvents((prev) => [
+            {
+              id: `lc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              fromState: prevState as AppLifecycleState,
+              toState: nextAppState as AppLifecycleState,
+              transitionType,
+              timestamp: nowLabel,
+              actionTaken,
+            },
+            ...prev.slice(0, 14),
+          ]);
+          return;
+        }
+
+        if (isReturningToForeground) {
+          const durationSec =
+            backgroundStartedMsRef.current !== null
+              ? Math.max(0, Math.round((Date.now() - backgroundStartedMsRef.current) / 1000))
+              : 0;
+          backgroundStartedMsRef.current = null;
+
+          setLastForegroundAt(nowLabel);
+          setLastBackgroundDurationSec(durationSec);
+          setForegroundResumeCount((count) => count + 1);
+
+          // Verifikasi timestamp penyimpanan AsyncStorage saat kembali ke foreground
+          if (hasHydratedRef.current) {
+            persistenceService
+              .loadPersistedState()
+              .then((persisted) => {
+                if (persisted.lastSavedAt) {
+                  setLastPersistedAt(persisted.lastSavedAt);
+                }
+              })
+              .catch(() => {});
+          }
+
+          const resumeMsg =
+            durationSec > 0
+              ? `Kembali aktif (${nowLabel}) setelah ${durationSec} dtk di background. Data & UI tetap konsisten.`
+              : `Kembali aktif (${nowLabel}). Data & UI tetap konsisten.`;
+          setLifecycleFeedback(resumeMsg);
+
+          setLifecycleEvents((prev) => [
+            {
+              id: `lc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              fromState: prevState as AppLifecycleState,
+              toState: nextAppState as AppLifecycleState,
+              transitionType: 'to_foreground',
+              timestamp: nowLabel,
+              durationInBackgroundSec: durationSec,
+              actionTaken: `Aplikasi kembali ke foreground (${durationSec} dtk di background); state & UI tetap sinkron.`,
+            },
+            ...prev.slice(0, 14),
+          ]);
+          return;
+        }
+
+        setLifecycleEvents((prev) => [
+          {
+            id: `lc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            fromState: prevState as AppLifecycleState,
+            toState: nextAppState as AppLifecycleState,
+            transitionType: 'other',
+            timestamp: nowLabel,
+            actionTaken: `Perubahan status AppState: ${prevState} → ${nextAppState}.`,
+          },
+          ...prev.slice(0, 14),
+        ]);
+      }
+    );
+
+    // Lepaskan listener AppState ketika provider sudah tidak digunakan
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!lifecycleFeedback) return;
+    const timer = setTimeout(() => {
+      setLifecycleFeedback(null);
+    }, 5500);
+    return () => clearTimeout(timer);
+  }, [lifecycleFeedback]);
 
   const registerPushNotifications = async (customBackendUrl?: string) => {
     const urlToUse = customBackendUrl !== undefined ? customBackendUrl : pushBackendUrl;
@@ -912,6 +1089,17 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const dismissLifecycleFeedback = () => {
+    setLifecycleFeedback(null);
+  };
+
+  const clearLifecycleEvents = () => {
+    setLifecycleEvents([]);
+  };
+
+  const isAppInBackground =
+    appLifecycleState === 'background' || appLifecycleState === 'inactive';
+
   const resetUserData = () => {
     setUser(defaultUserProfile);
     setUserPreferences(defaultUserPreferences);
@@ -1055,6 +1243,16 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         isStorageHydrated,
         lastPersistedAt,
         savePreferencesNow,
+        appLifecycleState,
+        isAppInBackground,
+        lastBackgroundAt,
+        lastForegroundAt,
+        lastBackgroundDurationSec,
+        foregroundResumeCount,
+        lifecycleEvents,
+        lifecycleFeedback,
+        dismissLifecycleFeedback,
+        clearLifecycleEvents,
       }}
     >
       {children}
