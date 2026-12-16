@@ -198,3 +198,38 @@ export interface UserPreferences {
   preferredLanguage: 'id' | 'en';
   preferredCurrency: 'IDR' | 'USD';
 }
+
+// ----------------------------------------------------------------------------
+// [SPRINT 11 - TASK 01: MONITOR PERFORMANCE & BASELINE]
+// ----------------------------------------------------------------------------
+export interface DeviceHardwareInfo {
+  deviceLabel: string;
+  osLabel: string;
+  totalRamLabel: string;
+  cpuCoresLabel: string;
+}
+
+export interface PerformanceSample {
+  fps: number;
+  cpuPercent: number;
+  ramMb: number;
+  ramTotalMb: number;
+  ramSource: 'js_heap' | 'estimated';
+  avgFrameTimeMs: number;
+  droppedFrames: number;
+  jsLagMs: number;
+  timestamp: string;
+}
+
+export interface PerformanceBaseline {
+  id: string;
+  label: string;
+  screenName: string;
+  fps: number;
+  cpuPercent: number;
+  ramMb: number;
+  avgFrameTimeMs: number;
+  droppedFrames: number;
+  recordedAt: string;
+  note?: string;
+}

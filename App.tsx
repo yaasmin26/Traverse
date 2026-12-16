@@ -6,6 +6,7 @@ import { AppProvider, useApp } from './src/context/AppContext';
 import { WebContainer } from './src/components/WebContainer';
 import { BottomTabBar } from './src/components/BottomTabBar';
 import { InAppNotificationBanner } from './src/components/InAppNotificationBanner';
+import { PerformanceOverlayPill } from './src/components/PerformanceOverlayPill';
 import { notificationService } from './src/services/notificationService';
 
 // Auth Screens (Modul 1: Splash, Login, Create Account, Forgot Password)
@@ -36,6 +37,7 @@ import { TravelRecapScreen } from './src/screens/profile/TravelRecapScreen';
 import { NotificationDetailScreen } from './src/screens/profile/NotificationDetailScreen';
 import { ExploreMapScreen } from './src/screens/profile/ExploreMapScreen';
 import { SettingsScreen } from './src/screens/profile/SettingsScreen';
+import { PerformanceMonitorScreen } from './src/screens/profile/PerformanceMonitorScreen';
 
 /**
  * ============================================================================
@@ -206,6 +208,8 @@ const RootNavigator: React.FC = () => {
         return <ExploreMapScreen />;
       case 'Settings':
         return <SettingsScreen />;
+      case 'PerformanceMonitor':
+        return <PerformanceMonitorScreen />;
       case 'MainTabs':
       default:
         return renderTabContent();
@@ -217,6 +221,7 @@ const RootNavigator: React.FC = () => {
   return (
     <View style={styles.appContainer}>
       <StatusBar style="dark" />
+      <PerformanceOverlayPill />
       <InAppNotificationBanner
         notification={activeBannerNotification}
         onPress={(notif) =>

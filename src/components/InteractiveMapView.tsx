@@ -2,10 +2,10 @@
  * ============================================================================
  * [INTERACTIVE MAP VIEW - WEB & TYPE BASE]
  * Menggunakan OpenStreetMap + Leaflet interaktif di browser dengan marker,
- * polyline rute GPS -> destinasi, zoom/pan, dan komunikasi klik dua arah.
+ * polyline rute GPS -> destinasi, zoom/pan, dan update postMessage tanpa reload.
  * ============================================================================
  */
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MapDestination, UserLocationCoords } from '../types/apiTypes';
@@ -27,6 +27,8 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
   focusTrigger,
   compact = false,
 }) => {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const handler = (event: MessageEvent) => {
@@ -41,7 +43,41 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
     return () => window.removeEventListener('message', handler);
   }, [destinations, onSelectDestination]);
 
-  const mapHtml = useMemo(() => {
+  // Kirim pembaruan pilihan/fokus ke iframe Leaflet yang sudah termuat tanpa reload
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !iframeRef.current?.contentWindow) return;
+    try {
+      iframeRef.current.contentWindow.postMessage(
+        {
+          type: 'TRAVERSE_UPDATE_STATE',
+          user: {
+            lat: userLocation.latitude,
+            lng: userLocation.longitude,
+            label: userLocation.addressLabel,
+          },
+          destinations: destinations.map((d) => ({
+            id: d.id,
+            name: d.name,
+            category: d.category,
+            lat: d.latitude,
+            lng: d.longitude,
+          })),
+          selectedId: selectedDestination?.id || null,
+          focusTrigger,
+        },
+        '*'
+      );
+    } catch {}
+  }, [
+    userLocation.latitude,
+    userLocation.longitude,
+    userLocation.addressLabel,
+    destinations,
+    selectedDestination?.id,
+    focusTrigger,
+  ]);
+
+  const initialMapHtml = useMemo(() => {
     const centerLat = selectedDestination?.latitude ?? userLocation.latitude;
     const centerLng = selectedDestination?.longitude ?? userLocation.longitude;
     const zoom = compact ? 12 : selectedDestination ? 13 : 12;
@@ -53,8 +89,6 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
         category: d.category,
         lat: d.latitude,
         lng: d.longitude,
-        rating: d.rating,
-        selected: selectedDestination?.id === d.id,
       }))
     );
 
@@ -64,12 +98,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
       label: userLocation.addressLabel,
     });
 
-    const selectedJson = selectedDestination
-      ? JSON.stringify({
-          lat: selectedDestination.latitude,
-          lng: selectedDestination.longitude,
-        })
-      : 'null';
+    const initialSelectedId = JSON.stringify(selectedDestination?.id || null);
 
     return `<!DOCTYPE html>
 <html>
@@ -79,7 +108,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #e8efe0; font-family: system-ui, -apple-system, sans-serif; }
-    .pin { background: #586d42; color: #fff; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap; }
+    .pin { background: #586d42; color: #fff; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap; cursor: pointer; pointer-events: auto; }
     .pin.selected { background: #2d4719; transform: scale(1.1); }
     .pin.transport { background: #1d4ed8; }
     .pin.kuliner { background: #d97706; }
@@ -95,57 +124,76 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
         document.getElementById('map').innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#3d4d29;font-size:13px;padding:16px;text-align:center;">Peta OpenStreetMap membutuhkan koneksi internet.</div>';
         return;
       }
-      var map = L.map('map', { zoomControl: ${!compact} }).setView([${centerLat}, ${centerLng}], ${zoom});
+      var map = L.map('map', { zoomControl: ${!compact}, dragging: ${!compact}, scrollWheelZoom: ${!compact} }).setView([${centerLat}, ${centerLng}], ${zoom});
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap'
       }).addTo(map);
 
-      var user = ${userJson};
-      var userIcon = L.divIcon({ className: '', html: '<div class="user-dot"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
-      L.marker([user.lat, user.lng], { icon: userIcon }).addTo(map).bindPopup('<b>Lokasi Anda</b><br/>' + user.label);
+      var layerGroup = L.layerGroup().addTo(map);
+      var currentUser = ${userJson};
+      var currentDests = ${destPayload};
+      var currentSelectedId = ${initialSelectedId};
 
-      var dests = ${destPayload};
-      dests.forEach(function(d) {
-        var cls = 'pin ' + (d.selected ? 'selected ' : '') + (d.category === 'Transportasi' ? 'transport' : d.category === 'Kuliner' ? 'kuliner' : '');
-        var icon = L.divIcon({
-          className: '',
-          html: '<div class="' + cls + '">' + d.name + '</div>',
-          iconAnchor: [40, 14]
-        });
-        var marker = L.marker([d.lat, d.lng], { icon: icon }).addTo(map);
-        marker.on('click', function() {
-          window.parent.postMessage({ type: 'TRAVERSE_SELECT_DEST', id: d.id }, '*');
-        });
-      });
+      function renderLayers(panToSelected) {
+        layerGroup.clearLayers();
+        var userIcon = L.divIcon({ className: '', html: '<div class="user-dot"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
+        L.marker([currentUser.lat, currentUser.lng], { icon: userIcon }).addTo(layerGroup).bindPopup('<b>Lokasi Anda</b><br/>' + currentUser.label);
 
-      var sel = ${selectedJson};
-      if (sel) {
-        L.polyline([[user.lat, user.lng], [sel.lat, sel.lng]], {
-          color: '#3b5228',
-          weight: 4,
-          dashArray: '8, 6'
-        }).addTo(map);
+        var selectedDest = null;
+        currentDests.forEach(function(d) {
+          var isSel = d.id === currentSelectedId;
+          if (isSel) selectedDest = d;
+          var cls = 'pin ' + (isSel ? 'selected ' : '') + (d.category === 'Transportasi' ? 'transport' : d.category === 'Kuliner' ? 'kuliner' : '');
+          var icon = L.divIcon({
+            className: '',
+            html: '<div class="' + cls + '">' + d.name + '</div>',
+            iconAnchor: [40, 14]
+          });
+          var marker = L.marker([d.lat, d.lng], { icon: icon }).addTo(layerGroup);
+          marker.on('click', function() {
+            currentSelectedId = d.id;
+            renderLayers(true);
+            window.parent.postMessage({ type: 'TRAVERSE_SELECT_DEST', id: d.id }, '*');
+          });
+        });
+
+        if (selectedDest) {
+          L.polyline([[currentUser.lat, currentUser.lng], [selectedDest.lat, selectedDest.lng]], {
+            color: '#3b5228',
+            weight: 4,
+            dashArray: '8, 6'
+          }).addTo(layerGroup);
+          if (panToSelected && !${compact}) {
+            map.panTo([selectedDest.lat, selectedDest.lng], { animate: true });
+          }
+        } else if (panToSelected && !${compact}) {
+          map.panTo([currentUser.lat, currentUser.lng], { animate: true });
+        }
       }
+
+      renderLayers(false);
+
+      window.addEventListener('message', function(ev) {
+        if (ev && ev.data && ev.data.type === 'TRAVERSE_UPDATE_STATE') {
+          currentUser = ev.data.user || currentUser;
+          currentDests = ev.data.destinations || currentDests;
+          currentSelectedId = ev.data.selectedId;
+          renderLayers(true);
+        }
+      });
     })();
   </script>
 </body>
 </html>`;
-  }, [
-    userLocation.latitude,
-    userLocation.longitude,
-    userLocation.addressLabel,
-    destinations,
-    selectedDestination?.id,
-    focusTrigger,
-    compact,
-  ]);
+  }, [compact]);
 
   if (Platform.OS === 'web') {
     return (
       <View style={styles.container}>
         <iframe
+          ref={iframeRef}
           title="Traverse Interactive Map"
-          srcDoc={mapHtml}
+          srcDoc={initialMapHtml}
           style={{ width: '100%', height: '100%', border: 'none' } as any}
         />
       </View>

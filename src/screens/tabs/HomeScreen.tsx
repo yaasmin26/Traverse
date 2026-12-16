@@ -27,7 +27,7 @@ import { ApiStateView } from '../../components/ApiStateView';
 import { apiService, ApiError } from '../../services/apiService';
 import { networkService } from '../../services/networkService';
 import { TokenSessionModal } from '../../components/TokenSessionModal';
-import { CameraPickerModal } from '../../components/CameraPickerModal';
+import { CameraPickerContent, CameraPickerModal } from '../../components/CameraPickerModal';
 import { InteractiveMapView } from '../../components/InteractiveMapView';
 import {
   DEFAULT_USER_LOCATION,
@@ -182,7 +182,8 @@ export const HomeScreen: React.FC = () => {
   const [inputImageUri, setInputImageUri] = useState<string | null>(null);
   const [isSessionModalOpen, setIsSessionModalOpen] = useState<boolean>(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState<boolean>(false);
-  const [cameraTarget, setCameraTarget] = useState<'avatar' | 'plan' | null>(null);
+  const [isPlanCameraMode, setIsPlanCameraMode] = useState<boolean>(false);
+  const [cameraTarget, setCameraTarget] = useState<'avatar' | null>(null);
   const [userLocation, setUserLocation] = useState<UserLocationCoords>(DEFAULT_USER_LOCATION);
 
   useEffect(() => {
@@ -369,6 +370,7 @@ export const HomeScreen: React.FC = () => {
     setInputTransport(plan.transport);
     setInputNotes(plan.notes || '');
     setInputImageUri(plan.imageUri || null);
+    setIsPlanCameraMode(false);
     setModalVisible(true);
   };
 
@@ -380,6 +382,7 @@ export const HomeScreen: React.FC = () => {
     setInputTransport('Local Train');
     setInputNotes('');
     setInputImageUri(null);
+    setIsPlanCameraMode(false);
     setModalVisible(true);
   };
 
@@ -794,19 +797,25 @@ export const HomeScreen: React.FC = () => {
           </View>
 
           <View style={styles.mapCard}>
-            <View style={styles.mapPreviewCanvas}>
-              <InteractiveMapView
-                userLocation={userLocation}
-                destinations={TRAVERSE_MAP_DESTINATIONS}
-                selectedDestination={TRAVERSE_MAP_DESTINATIONS[0]}
-                onSelectDestination={(dest) => {
-                  setSelectedMapDestinationId(dest.id);
-                  navigate('ExploreMap');
-                }}
-                focusTrigger={0}
-                compact
-              />
-            </View>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => navigate('ExploreMap')}
+              style={styles.mapPreviewCanvas}
+            >
+              <View pointerEvents="none" style={{ flex: 1 }}>
+                <InteractiveMapView
+                  userLocation={userLocation}
+                  destinations={TRAVERSE_MAP_DESTINATIONS}
+                  selectedDestination={TRAVERSE_MAP_DESTINATIONS[0]}
+                  onSelectDestination={(dest) => {
+                    setSelectedMapDestinationId(dest.id);
+                    navigate('ExploreMap');
+                  }}
+                  focusTrigger={0}
+                  compact
+                />
+              </View>
+            </TouchableOpacity>
             <TouchableOpacity
               activeOpacity={0.88}
               onPress={() => navigate('ExploreMap')}
@@ -863,120 +872,142 @@ export const HomeScreen: React.FC = () => {
         visible={modalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
+        onRequestClose={() => {
+          setIsPlanCameraMode(false);
+          setModalVisible(false);
+        }}
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {editingPlanId ? 'Edit Rencana' : 'Tambah Rencana Baru'}
-              </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#4e603c" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Input Destinasi */}
-            <Text style={styles.modalLabel}>Destinasi Wisata</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Contoh: Pantai Balekambang"
-              placeholderTextColor="#9ba888"
-              value={inputDestination}
-              onChangeText={setInputDestination}
-            />
-
-            {/* Input Tanggal */}
-            <Text style={styles.modalLabel}>Tanggal Perjalanan</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Contoh: 15 Mei 2026"
-              placeholderTextColor="#9ba888"
-              value={inputDate}
-              onChangeText={setInputDate}
-            />
-
-            {/* Pilihan Transportasi */}
-            <Text style={styles.modalLabel}>Pilihan Transportasi</Text>
-            <View style={styles.chipRow}>
-              {['Local Train', 'City Train', 'Local Bus', 'Taxi'].map((t) => {
-                const isSelected = inputTransport === t;
-                return (
+            {isPlanCameraMode ? (
+              <CameraPickerContent
+                active={modalVisible && isPlanCameraMode}
+                title="Foto Destinasi Perjalanan"
+                onClose={() => setIsPlanCameraMode(false)}
+                onImageSelected={(uri) => {
+                  setInputImageUri(uri);
+                  setIsPlanCameraMode(false);
+                }}
+              />
+            ) : (
+              <>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>
+                    {editingPlanId ? 'Edit Rencana' : 'Tambah Rencana Baru'}
+                  </Text>
                   <TouchableOpacity
-                    key={t}
-                    onPress={() => setInputTransport(t)}
-                    style={[styles.chip, isSelected && styles.chipActive]}
+                    onPress={() => {
+                      setIsPlanCameraMode(false);
+                      setModalVisible(false);
+                    }}
                   >
-                    <Text
-                      style={[styles.chipText, isSelected && styles.chipTextActive]}
+                    <Ionicons name="close" size={24} color="#4e603c" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Input Destinasi */}
+                <Text style={styles.modalLabel}>Destinasi Wisata</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="Contoh: Pantai Balekambang"
+                  placeholderTextColor="#9ba888"
+                  value={inputDestination}
+                  onChangeText={setInputDestination}
+                />
+
+                {/* Input Tanggal */}
+                <Text style={styles.modalLabel}>Tanggal Perjalanan</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="Contoh: 15 Mei 2026"
+                  placeholderTextColor="#9ba888"
+                  value={inputDate}
+                  onChangeText={setInputDate}
+                />
+
+                {/* Pilihan Transportasi */}
+                <Text style={styles.modalLabel}>Pilihan Transportasi</Text>
+                <View style={styles.chipRow}>
+                  {['Local Train', 'City Train', 'Local Bus', 'Taxi'].map((t) => {
+                    const isSelected = inputTransport === t;
+                    return (
+                      <TouchableOpacity
+                        key={t}
+                        onPress={() => setInputTransport(t)}
+                        style={[styles.chip, isSelected && styles.chipActive]}
+                      >
+                        <Text
+                          style={[styles.chipText, isSelected && styles.chipTextActive]}
+                        >
+                          {t}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Input Catatan */}
+                <Text style={styles.modalLabel}>Catatan Perjalanan (Opsional)</Text>
+                <TextInput
+                  style={[styles.modalInput, { height: 60, textAlignVertical: 'top' }]}
+                  placeholder="Catatan aktivitas atau rute..."
+                  placeholderTextColor="#9ba888"
+                  multiline
+                  value={inputNotes}
+                  onChangeText={setInputNotes}
+                />
+
+                {/* [CONNECT KAMERA UNTUK FOTO DESTINASI] */}
+                <Text style={styles.modalLabel}>Foto Destinasi (Kamera / Galeri)</Text>
+                {inputImageUri ? (
+                  <View style={styles.modalPhotoRow}>
+                    <Image
+                      source={{ uri: inputImageUri }}
+                      style={styles.modalPhotoThumb}
+                      resizeMode="cover"
+                    />
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => setIsPlanCameraMode(true)}
+                      style={[styles.modalCameraBtn, { flex: 1, marginBottom: 0 }]}
                     >
-                      {t}
+                      <Ionicons name="camera-outline" size={18} color="#586d42" style={{ marginRight: 6 }} />
+                      <Text style={styles.modalCameraBtnText}>Ganti Foto</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => setIsPlanCameraMode(true)}
+                    style={styles.modalCameraBtn}
+                  >
+                    <Ionicons name="camera-outline" size={18} color="#586d42" style={{ marginRight: 8 }} />
+                    <Text style={styles.modalCameraBtnText}>
+                      Ambil Foto via Kamera / Galeri
                     </Text>
                   </TouchableOpacity>
-                );
-              })}
-            </View>
+                )}
 
-            {/* Input Catatan */}
-            <Text style={styles.modalLabel}>Catatan Perjalanan (Opsional)</Text>
-            <TextInput
-              style={[styles.modalInput, { height: 60, textAlignVertical: 'top' }]}
-              placeholder="Catatan aktivitas atau rute..."
-              placeholderTextColor="#9ba888"
-              multiline
-              value={inputNotes}
-              onChangeText={setInputNotes}
-            />
+                {/* Tombol Aksi Simpan / Batal */}
+                <View style={styles.modalBtnRow}>
+                  <TouchableOpacity
+                    style={styles.modalCancelBtn}
+                    onPress={() => setModalVisible(false)}
+                  >
+                    <Text style={styles.modalCancelText}>Batal</Text>
+                  </TouchableOpacity>
 
-            {/* [CONNECT KAMERA UNTUK FOTO DESTINASI] */}
-            <Text style={styles.modalLabel}>Foto Destinasi (Kamera / Galeri)</Text>
-            {inputImageUri ? (
-              <View style={styles.modalPhotoRow}>
-                <Image
-                  source={{ uri: inputImageUri }}
-                  style={styles.modalPhotoThumb}
-                  resizeMode="cover"
-                />
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => setCameraTarget('plan')}
-                  style={[styles.modalCameraBtn, { flex: 1, marginBottom: 0 }]}
-                >
-                  <Ionicons name="camera-outline" size={18} color="#586d42" style={{ marginRight: 6 }} />
-                  <Text style={styles.modalCameraBtnText}>Ganti Foto</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setCameraTarget('plan')}
-                style={styles.modalCameraBtn}
-              >
-                <Ionicons name="camera-outline" size={18} color="#586d42" style={{ marginRight: 8 }} />
-                <Text style={styles.modalCameraBtnText}>
-                  Ambil Foto via Kamera / Galeri
-                </Text>
-              </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.modalSaveBtn}
+                    onPress={handleSavePlan}
+                  >
+                    <Text style={styles.modalSaveText}>
+                      {editingPlanId ? 'Simpan Perubahan' : 'Tambah Rencana'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
             )}
-
-            {/* Tombol Aksi Simpan / Batal */}
-            <View style={styles.modalBtnRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setModalVisible(false)}
-              >
-                <Text style={styles.modalCancelText}>Batal</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalSaveBtn}
-                onPress={handleSavePlan}
-              >
-                <Text style={styles.modalSaveText}>
-                  {editingPlanId ? 'Simpan Perubahan' : 'Tambah Rencana'}
-                </Text>
-              </TouchableOpacity>
-            </View>
           </View>
         </View>
       </Modal>
@@ -1060,15 +1091,11 @@ export const HomeScreen: React.FC = () => {
       </Modal>
 
       <CameraPickerModal
-        visible={cameraTarget !== null}
+        visible={cameraTarget === 'avatar'}
         onClose={() => setCameraTarget(null)}
-        title={cameraTarget === 'avatar' ? 'Ubah Foto Profil' : 'Foto Destinasi Perjalanan'}
+        title="Ubah Foto Profil"
         onImageSelected={(uri) => {
-          if (cameraTarget === 'avatar') {
-            updateUser({ avatarUri: uri });
-          } else if (cameraTarget === 'plan') {
-            setInputImageUri(uri);
-          }
+          updateUser({ avatarUri: uri });
         }}
       />
 

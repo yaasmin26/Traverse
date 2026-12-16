@@ -135,6 +135,14 @@ export const ProfileScreen: React.FC = () => {
       action: () => navigate('Settings'),
     },
     {
+      id: 'performance_monitor',
+      title: 'Diagnostik Performa',
+      icon: (
+        <Ionicons name="speedometer-outline" size={22} color={colors.primaryDark} />
+      ),
+      action: () => navigate('PerformanceMonitor'),
+    },
+    {
       id: 'explore_map',
       title: 'Peta & Lokasi Terdekat',
       icon: (

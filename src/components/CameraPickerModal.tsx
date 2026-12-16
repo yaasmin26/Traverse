@@ -3,6 +3,7 @@
  * [CROSS-PLATFORM CAMERA & GALLERY PICKER MODAL]
  * Mendukung Kamera & Galeri di Android/iOS (expo-image-picker) serta
  * Live Camera Viewfinder (getUserMedia) + File Picker di Web Browser.
+ * Menyediakan CameraPickerContent (inline) agar aman dipakai di dalam Modal lain.
  * ============================================================================
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -19,18 +20,18 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { cameraService } from '../services/cameraService';
 
-interface CameraPickerModalProps {
-  visible: boolean;
+interface CameraPickerContentProps {
+  active: boolean;
+  title?: string;
   onClose: () => void;
   onImageSelected: (uri: string) => void;
-  title?: string;
 }
 
-export const CameraPickerModal: React.FC<CameraPickerModalProps> = ({
-  visible,
+export const CameraPickerContent: React.FC<CameraPickerContentProps> = ({
+  active,
+  title = 'Ambil atau Pilih Foto',
   onClose,
   onImageSelected,
-  title = 'Ambil atau Pilih Foto',
 }) => {
   const [webCameraActive, setWebCameraActive] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
@@ -49,7 +50,7 @@ export const CameraPickerModal: React.FC<CameraPickerModalProps> = ({
   };
 
   useEffect(() => {
-    if (!visible) {
+    if (!active) {
       stopWebStream();
       setWebCameraActive(false);
       setCapturedPreview(null);
@@ -59,7 +60,7 @@ export const CameraPickerModal: React.FC<CameraPickerModalProps> = ({
     return () => {
       stopWebStream();
     };
-  }, [visible]);
+  }, [active]);
 
   const startWebCamera = async (mode: 'user' | 'environment' = facingMode) => {
     if (Platform.OS !== 'web') return;
@@ -161,137 +162,168 @@ export const CameraPickerModal: React.FC<CameraPickerModalProps> = ({
   };
 
   return (
+    <View>
+      <View style={styles.header}>
+        <Text style={styles.title}>{title}</Text>
+        <TouchableOpacity
+          onPress={() => {
+            stopWebStream();
+            onClose();
+          }}
+          style={styles.closeBtn}
+        >
+          <Ionicons name="close" size={22} color="#4e603c" />
+        </TouchableOpacity>
+      </View>
+
+      {webCameraActive && Platform.OS === 'web' ? (
+        <View style={styles.webCameraBox}>
+          {capturedPreview ? (
+            <>
+              <Image
+                source={{ uri: capturedPreview }}
+                style={styles.previewImage}
+                resizeMode="cover"
+              />
+              <View style={styles.webActionRow}>
+                <TouchableOpacity
+                  style={styles.secondaryBtn}
+                  onPress={() => startWebCamera(facingMode)}
+                >
+                  <Ionicons name="refresh" size={16} color="#586d42" />
+                  <Text style={styles.secondaryBtnText}>Foto Ulang</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.primaryBtn}
+                  onPress={handleConfirmWebPhoto}
+                >
+                  <Ionicons name="checkmark" size={17} color="#ffffff" />
+                  <Text style={styles.primaryBtnText}>Gunakan Foto</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          ) : cameraError ? (
+            <View style={styles.errorBox}>
+              <Ionicons name="videocam-off-outline" size={34} color="#b85d19" />
+              <Text style={styles.errorText}>{cameraError}</Text>
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                onPress={handleOpenGallery}
+              >
+                <Ionicons name="images-outline" size={17} color="#ffffff" />
+                <Text style={styles.primaryBtnText}>Pilih dari Galeri</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              <View style={styles.videoFrame}>
+                <video
+                  ref={videoRef as any}
+                  autoPlay
+                  playsInline
+                  muted
+                  style={{
+                    width: '100%',
+                    height: 240,
+                    objectFit: 'cover',
+                    borderRadius: 14,
+                    backgroundColor: '#111',
+                  }}
+                />
+              </View>
+              <View style={styles.webActionRow}>
+                <TouchableOpacity
+                  style={styles.secondaryBtn}
+                  onPress={handleFlipCamera}
+                >
+                  <Ionicons name="camera-reverse-outline" size={18} color="#586d42" />
+                  <Text style={styles.secondaryBtnText}>Putar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.shutterBtn}
+                  onPress={handleCaptureWebPhoto}
+                >
+                  <Ionicons name="camera" size={22} color="#ffffff" />
+                  <Text style={styles.primaryBtnText}>Ambil Foto</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
+        </View>
+      ) : (
+        <View style={styles.optionsList}>
+          <Text style={styles.subtitle}>
+            Pilih sumber foto untuk profil atau rencana perjalanan Anda:
+          </Text>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleOpenCamera}
+            disabled={isBusy}
+            style={styles.optionCard}
+          >
+            <View style={[styles.optionIcon, { backgroundColor: '#e6f3d8' }]}>
+              <Ionicons name="camera" size={22} color="#3d5a27" />
+            </View>
+            <View style={styles.optionTextWrap}>
+              <Text style={styles.optionTitle}>Buka Kamera</Text>
+              <Text style={styles.optionDesc}>
+                Ambil foto langsung menggunakan kamera perangkat
+              </Text>
+            </View>
+            {isBusy ? (
+              <ActivityIndicator size="small" color="#586d42" />
+            ) : (
+              <Ionicons name="chevron-forward" size={18} color="#586d42" />
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleOpenGallery}
+            disabled={isBusy}
+            style={styles.optionCard}
+          >
+            <View style={[styles.optionIcon, { backgroundColor: '#dbeafe' }]}>
+              <Ionicons name="images" size={22} color="#1d4ed8" />
+            </View>
+            <View style={styles.optionTextWrap}>
+              <Text style={styles.optionTitle}>Pilih dari Galeri</Text>
+              <Text style={styles.optionDesc}>
+                Ambil gambar yang sudah tersimpan di perangkat
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#586d42" />
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+};
+
+interface CameraPickerModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onImageSelected: (uri: string) => void;
+  title?: string;
+}
+
+export const CameraPickerModal: React.FC<CameraPickerModalProps> = ({
+  visible,
+  onClose,
+  onImageSelected,
+  title = 'Ambil atau Pilih Foto',
+}) => {
+  return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <View style={styles.header}>
-            <Text style={styles.title}>{title}</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={22} color="#4e603c" />
-            </TouchableOpacity>
-          </View>
-
-          {webCameraActive && Platform.OS === 'web' ? (
-            <View style={styles.webCameraBox}>
-              {capturedPreview ? (
-                <>
-                  <Image
-                    source={{ uri: capturedPreview }}
-                    style={styles.previewImage}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.webActionRow}>
-                    <TouchableOpacity
-                      style={styles.secondaryBtn}
-                      onPress={() => startWebCamera(facingMode)}
-                    >
-                      <Ionicons name="refresh" size={16} color="#586d42" />
-                      <Text style={styles.secondaryBtnText}>Foto Ulang</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.primaryBtn}
-                      onPress={handleConfirmWebPhoto}
-                    >
-                      <Ionicons name="checkmark" size={17} color="#ffffff" />
-                      <Text style={styles.primaryBtnText}>Gunakan Foto</Text>
-                    </TouchableOpacity>
-                  </View>
-                </>
-              ) : cameraError ? (
-                <View style={styles.errorBox}>
-                  <Ionicons name="videocam-off-outline" size={34} color="#b85d19" />
-                  <Text style={styles.errorText}>{cameraError}</Text>
-                  <TouchableOpacity
-                    style={styles.primaryBtn}
-                    onPress={handleOpenGallery}
-                  >
-                    <Ionicons name="images-outline" size={17} color="#ffffff" />
-                    <Text style={styles.primaryBtnText}>Pilih dari Galeri</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <>
-                  <View style={styles.videoFrame}>
-                    <video
-                      ref={videoRef as any}
-                      autoPlay
-                      playsInline
-                      muted
-                      style={{
-                        width: '100%',
-                        height: 260,
-                        objectFit: 'cover',
-                        borderRadius: 14,
-                        backgroundColor: '#111',
-                      }}
-                    />
-                  </View>
-                  <View style={styles.webActionRow}>
-                    <TouchableOpacity
-                      style={styles.secondaryBtn}
-                      onPress={handleFlipCamera}
-                    >
-                      <Ionicons name="camera-reverse-outline" size={18} color="#586d42" />
-                      <Text style={styles.secondaryBtnText}>Putar</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.shutterBtn}
-                      onPress={handleCaptureWebPhoto}
-                    >
-                      <Ionicons name="camera" size={22} color="#ffffff" />
-                      <Text style={styles.primaryBtnText}>Ambil Foto</Text>
-                    </TouchableOpacity>
-                  </View>
-                </>
-              )}
-            </View>
-          ) : (
-            <View style={styles.optionsList}>
-              <Text style={styles.subtitle}>
-                Pilih sumber foto untuk profil atau rencana perjalanan Anda:
-              </Text>
-
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handleOpenCamera}
-                disabled={isBusy}
-                style={styles.optionCard}
-              >
-                <View style={[styles.optionIcon, { backgroundColor: '#e6f3d8' }]}>
-                  <Ionicons name="camera" size={22} color="#3d5a27" />
-                </View>
-                <View style={styles.optionTextWrap}>
-                  <Text style={styles.optionTitle}>Buka Kamera</Text>
-                  <Text style={styles.optionDesc}>
-                    Ambil foto langsung menggunakan kamera perangkat
-                  </Text>
-                </View>
-                {isBusy ? (
-                  <ActivityIndicator size="small" color="#586d42" />
-                ) : (
-                  <Ionicons name="chevron-forward" size={18} color="#586d42" />
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handleOpenGallery}
-                disabled={isBusy}
-                style={styles.optionCard}
-              >
-                <View style={[styles.optionIcon, { backgroundColor: '#dbeafe' }]}>
-                  <Ionicons name="images" size={22} color="#1d4ed8" />
-                </View>
-                <View style={styles.optionTextWrap}>
-                  <Text style={styles.optionTitle}>Pilih dari Galeri</Text>
-                  <Text style={styles.optionDesc}>
-                    Ambil gambar yang sudah tersimpan di perangkat
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color="#586d42" />
-              </TouchableOpacity>
-            </View>
-          )}
+          <CameraPickerContent
+            active={visible}
+            title={title}
+            onClose={onClose}
+            onImageSelected={onImageSelected}
+          />
         </View>
       </View>
     </Modal>
@@ -378,7 +410,7 @@ const styles = StyleSheet.create({
   },
   previewImage: {
     width: '100%',
-    height: 260,
+    height: 240,
     borderRadius: 14,
   },
   webActionRow: {

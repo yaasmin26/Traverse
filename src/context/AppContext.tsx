@@ -33,7 +33,8 @@ export type ScreenName =
   | 'TravelRecap'
   | 'NotificationDetail'
   | 'ExploreMap'
-  | 'Settings';
+  | 'Settings'
+  | 'PerformanceMonitor';
 
 export type TabName = 'home' | 'calendar' | 'ticket' | 'promo' | 'profile';
 
@@ -247,6 +248,10 @@ interface AppContextType {
   isStorageHydrated: boolean;
   lastPersistedAt: string | null;
   savePreferencesNow: () => Promise<boolean>;
+
+  // [SPRINT 11 - TASK 01: MONITOR PERFORMANCE OVERLAY]
+  showPerfOverlay: boolean;
+  setShowPerfOverlay: (show: boolean) => void;
 }
 
 const defaultUserProfile: UserProfile = {
@@ -540,6 +545,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [pendingNotificationNav, setPendingNotificationNav] = useState<NotificationPayload | null>(null);
   const [selectedMapDestinationId, setSelectedMapDestinationId] = useState<string | null>('kayutangan');
   const [userPreferences, setUserPreferences] = useState<UserPreferences>(defaultUserPreferences);
+  const [showPerfOverlay, setShowPerfOverlay] = useState<boolean>(false);
   const [isStorageHydrated, setIsStorageHydrated] = useState<boolean>(false);
   const [lastPersistedAt, setLastPersistedAt] = useState<string | null>(null);
   const hasHydratedRef = useRef<boolean>(false);
@@ -933,6 +939,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       'NotificationDetail',
       'ExploreMap',
       'Settings',
+      'PerformanceMonitor',
     ];
 
     if (protectedScreens.includes(screen) && !authToken) {
@@ -1055,6 +1062,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         isStorageHydrated,
         lastPersistedAt,
         savePreferencesNow,
+        showPerfOverlay,
+        setShowPerfOverlay,
       }}
     >
       {children}

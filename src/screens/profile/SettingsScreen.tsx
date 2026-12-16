@@ -314,6 +314,26 @@ export const SettingsScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
+        {/* 3. Diagnostik & Monitor Performa */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => navigate('PerformanceMonitor')}
+          style={styles.perfShortcutCard}
+        >
+          <View style={styles.perfShortcutLeft}>
+            <View style={styles.perfIconCircle}>
+              <Ionicons name="speedometer-outline" size={20} color="#3d5a27" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.perfShortcutTitle}>Diagnostik Performa</Text>
+              <Text style={styles.perfShortcutSub}>
+                Pantau FPS, beban CPU, memori, & simpan baseline perangkat
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#4e603c" />
+        </TouchableOpacity>
+
         <View style={{ height: 50 }} />
       </ScrollView>
     </LinearGradient>
@@ -558,5 +578,44 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#b85d19',
+  },
+  perfShortcutCard: {
+    backgroundColor: '#fbfce8',
+    borderRadius: 20,
+    padding: 15,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 5,
+    elevation: 3,
+  },
+  perfShortcutLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginRight: 8,
+  },
+  perfIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#e6f3d8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  perfShortcutTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  perfShortcutSub: {
+    fontSize: 11.5,
+    color: '#5a6b48',
+    marginTop: 2,
   },
 });
