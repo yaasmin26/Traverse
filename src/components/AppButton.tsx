@@ -19,7 +19,7 @@ interface AppButtonProps {
   textStyle?: TextStyle;
 }
 
-export const AppButton: React.FC<AppButtonProps> = ({
+export const AppButton: React.FC<AppButtonProps> = React.memo(({
   title,
   onPress,
   variant = 'primary',
@@ -78,7 +78,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
       )}
     </TouchableOpacity>
   );
-};
+});
 
 const styles = StyleSheet.create({
   button: {

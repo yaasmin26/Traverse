@@ -13,7 +13,7 @@ interface AppHeaderProps {
   variant?: 'light' | 'dark';
 }
 
-export const AppHeader: React.FC<AppHeaderProps> = ({
+export const AppHeader: React.FC<AppHeaderProps> = React.memo(({
   title,
   subtitle,
   showBack = false,
@@ -66,7 +66,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

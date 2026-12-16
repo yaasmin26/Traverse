@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, ReactNode } from 'react';
 import { Alert } from 'react-native';
 import { AppAssets } from '../assets';
 import { notificationService } from '../services/notificationService';
@@ -676,19 +676,19 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     return newRecord;
   };
 
-  const dismissBannerNotification = () => {
+  const dismissBannerNotification = useCallback(() => {
     setActiveBannerNotification(null);
-  };
+  }, []);
 
-  const markNotificationRead = (id: string) => {
+  const markNotificationRead = useCallback((id: string) => {
     setNotificationHistory((prev) =>
       prev.map((item) => (item.id === id ? { ...item, read: true } : item))
     );
-  };
+  }, []);
 
-  const markAllNotificationsRead = () => {
+  const markAllNotificationsRead = useCallback(() => {
     setNotificationHistory((prev) => prev.map((item) => ({ ...item, read: true })));
-  };
+  }, []);
 
   const sendTestPushNotification = async (
     req: Omit<SendPushNotificationRequest, 'to'> & { to?: string }
@@ -976,96 +976,136 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const contextValue = useMemo(
+    () => ({
+      currentScreen,
+      currentTab,
+      screenHistory,
+      navigate,
+      goBack,
+      setTab,
+      // [TUGAS ORANG 1: AUTH & TOKEN PROVIDER VALUE]
+      authToken,
+      setAuthToken,
+      isAuthenticated,
+      logout,
+      getAuthHeaders,
+      user,
+      setUser,
+      updateUser,
+      resetUserData,
+      onboardingStep,
+      setOnboardingStep,
+      profileStep,
+      setProfileStep,
+      travelPlan,
+      setTravelPlan,
+      savedPlans,
+      setSavedPlans,
+      addSavedPlan,
+      updateSavedPlan,
+      deleteSavedPlan,
+      selectedPlaceId,
+      setSelectedPlaceId,
+      selectedDepartureTicket,
+      setSelectedDepartureTicket,
+      selectedReturnTicket,
+      setSelectedReturnTicket,
+      passengers,
+      setPassengers,
+      addPassenger,
+      removePassenger,
+      updatePassenger,
+      addons,
+      setAddons,
+      addAddon,
+      updateAddon,
+      deleteAddon,
+      splitUsers,
+      setSplitUsers,
+      addSplitUser,
+      updateSplitUser,
+      deleteSplitUser,
+      toggleSplitUser,
+      paymentMethod,
+      setPaymentMethod,
+      bookingHistory,
+      addBooking,
+      updateBooking,
+      deleteBooking,
+      lastBookingId,
+      // [WEEK 11: PUSH NOTIFICATION PROVIDER VALUES]
+      expoPushToken,
+      isPushRegistered,
+      isDemoPushToken,
+      pushPermissionStatus,
+      pushBackendUrl,
+      setPushBackendUrl,
+      notificationHistory,
+      selectedNotification,
+      setSelectedNotification,
+      activeBannerNotification,
+      dismissBannerNotification,
+      unreadNotificationCount,
+      registerPushNotifications,
+      sendTestPushNotification,
+      recordIncomingNotification,
+      handleNotificationResponsePayload,
+      markNotificationRead,
+      markAllNotificationsRead,
+      selectedMapDestinationId,
+      setSelectedMapDestinationId,
+      userPreferences,
+      updatePreferences,
+      resetPreferences,
+      isStorageHydrated,
+      lastPersistedAt,
+      savePreferencesNow,
+      showPerfOverlay,
+      setShowPerfOverlay,
+    }),
+    [
+      currentScreen,
+      currentTab,
+      screenHistory,
+      authToken,
+      isAuthenticated,
+      user,
+      onboardingStep,
+      profileStep,
+      travelPlan,
+      savedPlans,
+      selectedPlaceId,
+      selectedDepartureTicket,
+      selectedReturnTicket,
+      passengers,
+      addons,
+      splitUsers,
+      paymentMethod,
+      bookingHistory,
+      lastBookingId,
+      expoPushToken,
+      isPushRegistered,
+      isDemoPushToken,
+      pushPermissionStatus,
+      pushBackendUrl,
+      notificationHistory,
+      selectedNotification,
+      activeBannerNotification,
+      unreadNotificationCount,
+      selectedMapDestinationId,
+      userPreferences,
+      isStorageHydrated,
+      lastPersistedAt,
+      showPerfOverlay,
+      dismissBannerNotification,
+      markNotificationRead,
+      markAllNotificationsRead,
+    ]
+  );
+
   return (
-    <AppContext.Provider
-      value={{
-        currentScreen,
-        currentTab,
-        screenHistory,
-        navigate,
-        goBack,
-        setTab,
-        // [TUGAS ORANG 1: AUTH & TOKEN PROVIDER VALUE]
-        authToken,
-        setAuthToken,
-        isAuthenticated,
-        logout,
-        getAuthHeaders,
-        user,
-        setUser,
-        updateUser,
-        resetUserData,
-        onboardingStep,
-        setOnboardingStep,
-        profileStep,
-        setProfileStep,
-        travelPlan,
-        setTravelPlan,
-        savedPlans,
-        setSavedPlans,
-        addSavedPlan,
-        updateSavedPlan,
-        deleteSavedPlan,
-        selectedPlaceId,
-        setSelectedPlaceId,
-        selectedDepartureTicket,
-        setSelectedDepartureTicket,
-        selectedReturnTicket,
-        setSelectedReturnTicket,
-        passengers,
-        setPassengers,
-        addPassenger,
-        removePassenger,
-        updatePassenger,
-        addons,
-        setAddons,
-        addAddon,
-        updateAddon,
-        deleteAddon,
-        splitUsers,
-        setSplitUsers,
-        addSplitUser,
-        updateSplitUser,
-        deleteSplitUser,
-        toggleSplitUser,
-        paymentMethod,
-        setPaymentMethod,
-        bookingHistory,
-        addBooking,
-        updateBooking,
-        deleteBooking,
-        lastBookingId,
-        // [WEEK 11: PUSH NOTIFICATION PROVIDER VALUES]
-        expoPushToken,
-        isPushRegistered,
-        isDemoPushToken,
-        pushPermissionStatus,
-        pushBackendUrl,
-        setPushBackendUrl,
-        notificationHistory,
-        selectedNotification,
-        setSelectedNotification,
-        activeBannerNotification,
-        dismissBannerNotification,
-        unreadNotificationCount,
-        registerPushNotifications,
-        sendTestPushNotification,
-        recordIncomingNotification,
-        handleNotificationResponsePayload,
-        markNotificationRead,
-        markAllNotificationsRead,
-        selectedMapDestinationId,
-        setSelectedMapDestinationId,
-        userPreferences,
-        updatePreferences,
-        resetPreferences,
-        isStorageHydrated,
-        lastPersistedAt,
-        savePreferencesNow,
-        showPerfOverlay,
-        setShowPerfOverlay,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );

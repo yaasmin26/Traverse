@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -447,28 +447,40 @@ export const HomeScreen: React.FC = () => {
   };
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredDestinations = normalizedQuery
-    ? destinations.filter(
-        (d) =>
-          d.name.toLowerCase().includes(normalizedQuery) ||
-          (d.province || '').toLowerCase().includes(normalizedQuery)
-      )
-    : destinations;
-  const filteredPlans = normalizedQuery
-    ? travelPlans.filter(
-        (p) =>
-          p.destination.toLowerCase().includes(normalizedQuery) ||
-          p.transport.toLowerCase().includes(normalizedQuery) ||
-          (p.notes || '').toLowerCase().includes(normalizedQuery)
-      )
-    : travelPlans;
-  const filteredStreetNews = normalizedQuery
-    ? streetNews.filter(
-        (n) =>
-          n.title.toLowerCase().includes(normalizedQuery) ||
-          n.location.toLowerCase().includes(normalizedQuery)
-      )
-    : streetNews;
+  const filteredDestinations = useMemo(
+    () =>
+      normalizedQuery
+        ? destinations.filter(
+            (d) =>
+              d.name.toLowerCase().includes(normalizedQuery) ||
+              (d.province || '').toLowerCase().includes(normalizedQuery)
+          )
+        : destinations,
+    [destinations, normalizedQuery]
+  );
+  const filteredPlans = useMemo(
+    () =>
+      normalizedQuery
+        ? travelPlans.filter(
+            (p) =>
+              p.destination.toLowerCase().includes(normalizedQuery) ||
+              p.transport.toLowerCase().includes(normalizedQuery) ||
+              (p.notes || '').toLowerCase().includes(normalizedQuery)
+          )
+        : travelPlans,
+    [travelPlans, normalizedQuery]
+  );
+  const filteredStreetNews = useMemo(
+    () =>
+      normalizedQuery
+        ? streetNews.filter(
+            (n) =>
+              n.title.toLowerCase().includes(normalizedQuery) ||
+              n.location.toLowerCase().includes(normalizedQuery)
+          )
+        : streetNews,
+    [streetNews, normalizedQuery]
+  );
 
   // 8. Custom Card Function untuk merender kartu Rencana Perjalanan (CRUD: READ)
   const renderPlanCard = (plan: TravelPlanItem) => {
