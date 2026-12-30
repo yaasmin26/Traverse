@@ -1,1 +1,21 @@
-node_modules
+# Dependencies
+node_modules/
+vendor/
+.venv/
+__pycache__/
+
+# Environment & Secrets
+.env
+.env.local
+.env.production
+
+# Build Outputs & Binary Releases (upload APK ke GitHub Releases, bukan git push!)
+.next/
+dist/
+build/
+.expo/
+*.apk
+*.aab
+*.ipa
+*.log
+.DS_Store

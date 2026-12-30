@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "233237276350",
+    "project_id": "traverse-a5364",
+    "storage_bucket": "traverse-a5364.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:233237276350:android:a1baa42c6cb8e2da9e20ef",
+        "android_client_info": {
+          "package_name": "com.traverse.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDtK9zFtIYak4B7jPISYtJWsRXd0SMxYRQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
