@@ -43,9 +43,9 @@ Aplikasi mobile & web perencana perjalanan (*trip planner*), pemesanan tiket des
 
 ## Video Marketing & Pameran
 
-- Instagram (Publik): https://www.instagram.com/reel/... *(ganti dengan link Reels kamu & pastikan mention/tag `gitkarya.rajatransform.com`)*
+- Instagram (Publik): https://www.instagram.com/reel/DhNrRUVu3nx/?gwpx=ZHlkNWo0emJtejJq
 
 ## Rilis APK & Web (Khusus Mobile)
 
-- Unduh `app.apk` versi terbaru pada halaman **GitHub Releases** repository ini (atau via [EAS Build](https://expo.dev/artifacts/eas/qi9HTsa7fUGp5z85clWBzXbjFN-T-pbA3klFnh4n0LM.apk)).
-- Demo Web: https://traverse-app--m1oaxrq8ct.expo.app
+- Unduh `app.apk` versi terbaru pada halaman https://expo.dev/artifacts/eas/qi9HTsa7fUGp5z85clWBzXbjFN-T-pbA3klFnh4n0LM.apk  
+- Demo Web: https://traverse-app--m1oaxrq8ct.expo.app 
